@@ -257,85 +257,60 @@ const getResidentCoreSnapshot = async ({
         return existingSnapshot;
     }
 
-    const bootstrapSnapshotPromise = residentBootstrapService.getSnapshot({
+    const cacheSnapshot = (snapshot: ResidentCoreSnapshot) => {
+        persistResidentSnapshot({
+            weekIds: normalizedWeekIds,
+            includeBanners,
+            includeRecentBookings,
+            studentId,
+            snapshot,
+        });
+
+        return snapshot;
+    };
+
+    const snapshotPromise = residentBootstrapService.getSnapshot({
         weekIds: normalizedWeekIds,
         studentId,
         includeBanners,
         includeRecentBookings,
-    }).then((snapshot) => {
-        persistResidentSnapshot({
-            weekIds: normalizedWeekIds,
-            includeBanners,
-            includeRecentBookings,
-            studentId,
-            snapshot,
-        });
-
-        return snapshot;
-    });
-
-    const snapshotTasks = [
-        residentFirestoreService.getSettings(),
-        residentFirestoreService.getMachines(),
-        residentFirestoreService.getBookingsForWeekIds(normalizedWeekIds),
-        includeBanners ? residentFirestoreService.getBanners() : Promise.resolve([] as Banner[]),
-        includeRecentBookings && studentId
-            ? residentFirestoreService.getRecentBookingsForStudent(studentId, 12)
-            : Promise.resolve([] as Booking[]),
-    ] as const;
-
-    const fallbackSnapshotPromise = Promise.allSettled(snapshotTasks).then(([settingsResult, machinesResult, bookingsResult, bannersResult, recentBookingsResult]) => {
-        const settings = resolveRequiredSnapshotValue(
-            settingsResult,
-            residentFirestoreService.getCachedSettings() ?? DEFAULT_APP_SETTINGS,
-            'resident settings'
-        );
-        const machines = resolveRequiredSnapshotValue(
-            machinesResult,
-            residentFirestoreService.getCachedMachines(),
-            'resident machines'
-        );
-        const weekBookings = resolveRequiredSnapshotValue(
-            bookingsResult,
-            residentFirestoreService.getCachedBookingsForWeekIds(normalizedWeekIds),
-            'resident week bookings'
-        );
-        const banners = includeBanners
-            ? resolveOptionalSnapshotValue(
-                bannersResult,
-                residentFirestoreService.getCachedBanners() ?? []
-            )
-            : undefined;
-        const recentBookings = includeRecentBookings && studentId
-            ? resolveOptionalSnapshotValue(
-                recentBookingsResult,
-                residentFirestoreService.getCachedRecentBookingsForStudent(studentId, 12) ?? []
-            )
-            : undefined;
-
-        const snapshot: ResidentCoreSnapshot = {
-            settings,
-            machines,
-            weekBookings,
-            banners,
-            recentBookings,
-        };
-
-        persistResidentSnapshot({
-            weekIds: normalizedWeekIds,
-            includeBanners,
-            includeRecentBookings,
-            studentId,
-            snapshot,
-        });
-
-        return snapshot;
-    });
-
-    const snapshotPromise = bootstrapSnapshotPromise
-        .catch((error) => {
+    })
+        .then(cacheSnapshot)
+        .catch(async (error) => {
             console.warn('Resident bootstrap API fetch failed, falling back to client snapshot loaders.', error);
-            return fallbackSnapshotPromise;
+            const [settingsResult, machinesResult, bookingsResult, bannersResult, recentBookingsResult] = await Promise.allSettled([
+                residentFirestoreService.getSettings(),
+                residentFirestoreService.getMachines(),
+                residentFirestoreService.getBookingsForWeekIds(normalizedWeekIds),
+                includeBanners ? residentFirestoreService.getBanners() : Promise.resolve([] as Banner[]),
+                includeRecentBookings && studentId
+                    ? residentFirestoreService.getRecentBookingsForStudent(studentId, 12)
+                    : Promise.resolve([] as Booking[]),
+            ] as const);
+
+            return cacheSnapshot({
+                settings: resolveRequiredSnapshotValue(
+                    settingsResult,
+                    residentFirestoreService.getCachedSettings() ?? DEFAULT_APP_SETTINGS,
+                    'resident settings'
+                ),
+                machines: resolveRequiredSnapshotValue(
+                    machinesResult,
+                    residentFirestoreService.getCachedMachines(),
+                    'resident machines'
+                ),
+                weekBookings: resolveRequiredSnapshotValue(
+                    bookingsResult,
+                    residentFirestoreService.getCachedBookingsForWeekIds(normalizedWeekIds),
+                    'resident week bookings'
+                ),
+                banners: includeBanners
+                    ? resolveOptionalSnapshotValue(bannersResult, residentFirestoreService.getCachedBanners() ?? [])
+                    : undefined,
+                recentBookings: includeRecentBookings && studentId
+                    ? resolveOptionalSnapshotValue(recentBookingsResult, residentFirestoreService.getCachedRecentBookingsForStudent(studentId, 12) ?? [])
+                    : undefined,
+            });
         })
         .finally(() => {
         inFlightResidentSnapshots.delete(snapshotKey);

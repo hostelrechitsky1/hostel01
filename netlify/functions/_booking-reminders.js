@@ -26,24 +26,27 @@ const belarusDate = (timestamp) => new Intl.DateTimeFormat('sv-SE', {
 }).format(timestamp)
 
 const getReminderBookingDocuments = async (nowMs) => {
-  // Booking times have minute precision. Query only event minutes inside the
-  // existing delivery tolerance instead of rereading the entire day each minute.
-  // Equality filters can use Firestore's existing single-field indexes.
+  // Group due minutes by local date so each event kind needs one query per day touched.
   const firstEventMinute = Math.ceil((nowMs + REMINDER_ADVANCE_MS - LATE_TOLERANCE_MS) / MINUTE_MS) * MINUTE_MS
   const lastEventTime = nowMs + REMINDER_ADVANCE_MS + EARLY_TOLERANCE_MS
-  const queries = []
+  const timesByDate = new Map()
   for (let timestamp = firstEventMinute; timestamp <= lastEventTime; timestamp += MINUTE_MS) {
     const date = belarusDate(timestamp)
-    const time = reminderTimeFormatter.format(timestamp)
+    if (!timesByDate.has(date)) timesByDate.set(date, [])
+    timesByDate.get(date).push({ stringValue: reminderTimeFormatter.format(timestamp) })
+  }
+
+  const queries = []
+  for (const [date, times] of timesByDate) {
     for (const fieldPath of ['startTime', 'endTime']) {
       queries.push(runFirestoreQueryDocuments({
         collectionId: BOOKINGS_COL,
         filters: [
           { fieldPath: 'date', op: 'EQUAL', value: { stringValue: date } },
-          { fieldPath, op: 'EQUAL', value: { stringValue: time } },
+          { fieldPath, op: 'IN', value: { arrayValue: { values: times } } },
         ],
         fieldPaths: BOOKING_FIELDS,
-        limit: 400,
+        limit: 400 * times.length,
       }))
     }
   }

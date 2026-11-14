@@ -10,6 +10,7 @@ const fixtures = vi.hoisted(() => ({
     },
     rules: [{ id: 'rule', studentId: 'student', machineId: 'machine', weekday: 6, startTime: '21:00', isActive: true, createdAt: 1 }],
     sync: vi.fn(), updateRule: vi.fn(), addRule: vi.fn(), toggleRule: vi.fn(), alert: vi.fn(),
+    getRecentAdminBookings: vi.fn(), getFeedbacks: vi.fn(),
 }));
 vi.mock('../../services/firestoreService', () => ({
     firestoreService: {
@@ -19,7 +20,7 @@ vi.mock('../../services/firestoreService', () => ({
         getAllStudents: async () => [{ id: 'student', name: 'VIP Resident', roomNumber: '52-2' }],
         getSettings: async () => fixtures.settings,
         getBanners: async () => [], getVipRecurringRules: async () => fixtures.rules,
-        getBookingsForWeekIds: async () => [], getRecentAdminBookings: async () => [], getFeedbacks: async () => [],
+        getBookingsForWeekIds: async () => [], getRecentAdminBookings: fixtures.getRecentAdminBookings, getFeedbacks: fixtures.getFeedbacks,
         updateVipRecurringRule: fixtures.updateRule, addVipRecurringRule: fixtures.addRule, toggleVipRecurringRule: fixtures.toggleRule,
     },
 }));
@@ -35,9 +36,14 @@ beforeEach(() => {
     window.sessionStorage.setItem('manager_auth', 'true');
     fixtures.settings.vipAutoEnabled = false;
     fixtures.rules[0].isActive = true;
+    fixtures.getRecentAdminBookings.mockResolvedValue([]);
+    fixtures.getFeedbacks.mockResolvedValue([]);
     fixtures.sync.mockResolvedValue({ applied: true, nextWeekId: '2026-W44', success: 2, overridden: 0, skipped: 0, failed: 0, blocked: 0 });
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+});
 const openPanel = async () => {
     await act(async () => { render(<MemoryRouter><ManagerPanel /></MemoryRouter>); });
     await screen.findByText('VIP Recurring Bookings (1)');
@@ -49,11 +55,15 @@ describe('manager VIP controls', () => {
         expect(screen.getByText('2026-10-24: Not booked · 2026-10-31: Not booked')).toBeInTheDocument();
         expect(fixtures.sync).not.toHaveBeenCalled();
     });
-    it('syncs immediately when an edited rule is saved', async () => {
+    it('assigns a changed rule to next week and syncs immediately', async () => {
         await openPanel();
         fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
-        fireEvent.click(screen.getByRole('button', { name: 'Save Edit & Sync Bookings' }));
-        await waitFor(() => expect(fixtures.updateRule).toHaveBeenCalled());
+        const timeOption = screen.getByRole('option', { name: '19:30' });
+        fireEvent.change(timeOption.parentElement!, { target: { value: '19:30' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save for Next Week' }));
+        await waitFor(() => expect(fixtures.updateRule).toHaveBeenCalledWith(expect.objectContaining({
+            startTime: '19:30', effectiveFrom: '2026-10-26',
+        })));
         await waitFor(() => expect(fixtures.sync).toHaveBeenCalledWith({ manual: true }));
         expect(fixtures.alert).toHaveBeenCalledWith('VIP Sync Complete', expect.stringContaining('Confirmed: 2'));
     });
@@ -79,5 +89,39 @@ describe('manager VIP controls', () => {
         expect(screen.getByRole('alert')).toHaveTextContent('Could not verify VIP reservations');
         expect(fixtures.alert).toHaveBeenCalledWith('VIP Sync Failed', expect.any(String));
         errorSpy.mockRestore();
+    });
+});
+
+describe('manager recent activity', () => {
+    it('keeps successful bookings visible while feedback fails and retries only feedback', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        fixtures.getRecentAdminBookings.mockResolvedValue([{
+            id: 'booking', studentId: 'student', machineId: 'machine', date: '2026-10-24', startTime: '16:30',
+        }]);
+        fixtures.getFeedbacks.mockRejectedValueOnce(new Error('Connection interrupted'));
+
+        await openPanel();
+        expect(screen.getByRole('heading', { name: 'Recent Bookings (1)' })).toBeInTheDocument();
+        expect(screen.getByRole('alert')).toHaveTextContent('Could not load recent feedback.');
+        expect(fixtures.alert).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Retry feedback' }));
+        await screen.findByText('No feedback yet.');
+        expect(fixtures.getFeedbacks).toHaveBeenCalledTimes(2);
+        expect(fixtures.getRecentAdminBookings).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a bookings error without blocking feedback and retries only bookings', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        fixtures.getRecentAdminBookings.mockRejectedValueOnce(new Error('Connection interrupted'));
+
+        await openPanel();
+        expect(screen.getByRole('alert')).toHaveTextContent('Could not load recent bookings.');
+        expect(screen.getByText('No feedback yet.')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Retry bookings' }));
+        await screen.findByText('No bookings found matching ""');
+        expect(fixtures.getRecentAdminBookings).toHaveBeenCalledTimes(2);
+        expect(fixtures.getFeedbacks).toHaveBeenCalledTimes(1);
     });
 });

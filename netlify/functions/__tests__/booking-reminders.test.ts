@@ -33,9 +33,14 @@ const booking = {
   id: '2026-09-28_2_16-30', studentId: 'resident-1', studentName: 'Ayon Silva',
   roomNumber: '52-2', machineId: '2', date: '2026-09-28', startTime: '16:30', endTime: '18:00', createdAt: 1790590000000,
 }
-type ReminderFilter = { fieldPath: string; op: string; value: { stringValue: string } }
+type ReminderFilter = { fieldPath: keyof typeof booking } & (
+  | { op: 'EQUAL'; value: { stringValue: string } }
+  | { op: 'IN'; value: { arrayValue: { values: { stringValue: string }[] } } }
+)
 const matchingBookings = (bookings: typeof booking[], filters: ReminderFilter[]) => bookings.filter((candidate) => (
-  filters.every((filter) => candidate[filter.fieldPath as keyof typeof booking] === filter.value.stringValue)
+  filters.every((filter) => filter.op === 'EQUAL'
+    ? candidate[filter.fieldPath] === filter.value.stringValue
+    : filter.value.arrayValue.values.some(({ stringValue }) => candidate[filter.fieldPath] === stringValue))
 ))
 
 describe('booking reminder scheduling', () => {
@@ -62,7 +67,10 @@ describe('booking reminder scheduling', () => {
     expect(firestore.runFirestoreQueryDocuments).toHaveBeenCalledWith(expect.objectContaining({
       filters: [
         { fieldPath: 'date', op: 'EQUAL', value: { stringValue: '2026-09-28' } },
-        { fieldPath: 'startTime', op: 'EQUAL', value: { stringValue: '16:30' } },
+        {
+          fieldPath: 'startTime', op: 'IN',
+          value: { arrayValue: { values: ['16:29', '16:30', '16:31'].map((stringValue) => ({ stringValue })) } },
+        },
       ],
     }))
     expect(deliveries.store.setJSON).toHaveBeenCalledWith(expect.any(String), expect.any(Object), { onlyIfNew: true })
@@ -156,9 +164,8 @@ describe('booking reminder scheduling', () => {
 
     expect(await dispatchBookingReminders({ now: new Date('2026-09-28T13:15:00Z') })).toMatchObject({ examined: 2, sent: 2 })
     expect(documentsRead).toBe(2)
-    expect(firestore.runFirestoreQueryDocuments).toHaveBeenCalledTimes(6)
-    expect(firestore.runFirestoreQueryDocuments.mock.calls.every(([query]) => query.filters.length === 2
-      && query.filters.every((filter: ReminderFilter) => filter.op === 'EQUAL'))).toBe(true)
+    expect(firestore.runFirestoreQueryDocuments).toHaveBeenCalledTimes(2)
+    expect(firestore.runFirestoreQueryDocuments.mock.calls.map(([query]) => query.filters[1].fieldPath)).toEqual(['startTime', 'endTime'])
   })
 
   it('preserves the delivery tolerance when a scheduled run includes seconds', async () => {
@@ -166,8 +173,10 @@ describe('booking reminder scheduling', () => {
     firestore.runFirestoreQueryDocuments.mockImplementation(async ({ filters }) => matchingBookings(candidates, filters))
     firestore.getFirestoreDocument.mockImplementation(async (_collection: string, id: string) => candidates.find((candidate) => candidate.id === id))
     expect(await dispatchBookingReminders({ now: new Date('2026-09-28T13:15:30Z') })).toMatchObject({ examined: 3, sent: 3 })
-    const queriedTimes = firestore.runFirestoreQueryDocuments.mock.calls.map(([query]) => query.filters[1].value.stringValue)
-    expect([...new Set(queriedTimes)]).toEqual(['16:29', '16:30', '16:31'])
+    const queriedTimes = firestore.runFirestoreQueryDocuments.mock.calls.map(([query]) => (
+      query.filters[1].value.arrayValue.values.map(({ stringValue }: { stringValue: string }) => stringValue)
+    ))
+    expect(queriedTimes).toEqual([['16:29', '16:30', '16:31'], ['16:29', '16:30', '16:31']])
   })
 
   it('finds events on both sides of Minsk midnight', async () => {

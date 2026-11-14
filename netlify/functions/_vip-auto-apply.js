@@ -16,6 +16,8 @@ const STUDENTS_COL = 'students'
 const MACHINES_COL = 'machines'
 const BOOKINGS_COL = 'bookings'
 const BOOKING_LIMITS_COL = 'bookingLimits'
+// Two week IDs multiply each student ID into two Firestore disjunctions, out of 30.
+const VIP_STUDENTS_PER_QUERY = 15
 
 const SETTINGS_FIELDS = [
   'forceShowNextWeek',
@@ -29,7 +31,7 @@ const SETTINGS_FIELDS = [
   'vipLastAppliedWeekId',
   'topAlert',
 ]
-const VIP_RULE_FIELDS = ['id', 'studentId', 'machineId', 'weekday', 'startTime', 'isActive', 'createdAt']
+const VIP_RULE_FIELDS = ['id', 'studentId', 'machineId', 'weekday', 'startTime', 'effectiveFrom', 'isActive', 'createdAt']
 const STUDENT_FIELDS = ['id', 'name', 'roomNumber']
 const MACHINE_FIELDS = ['id', 'name', 'status']
 const BOOKING_FIELDS = [
@@ -93,7 +95,8 @@ const precondition = (document) => document
 const reserveVipBooking = async (booking, previous, rule) => {
   const ruleDoc = await getFirestoreDocument(VIP_RULES_COL, rule.id)
   const currentRule = ruleDoc ? decodeFirestoreDocument(ruleDoc) : null
-  if (!currentRule?.isActive || ['studentId', 'machineId', 'weekday', 'startTime'].some((field) => currentRule[field] !== rule[field])) {
+  if (!currentRule?.isActive || (currentRule.effectiveFrom && booking.date < currentRule.effectiveFrom)
+    || ['studentId', 'machineId', 'weekday', 'startTime', 'effectiveFrom'].some((field) => currentRule[field] !== rule[field])) {
     throw new Error('VIP rule changed during sync. Retry with the saved rule.')
   }
   const ids = [...new Set([booking.id, ...previous.map((item) => item.id)])]
@@ -160,19 +163,35 @@ export const applyVipRecurringForNextWeek = async ({ now = new Date(), source = 
 
   const studentIds = [...new Set(activeRules.map((rule) => rule.studentId)
     .filter((id) => typeof id === 'string' && id.length > 0))]
-  const [studentDocs, machineDocs, bookingDocs] = await Promise.all([
+  const weekFilter = {
+    fieldPath: 'weekId',
+    op: 'IN',
+    value: { arrayValue: { values: weeks.map(({ weekId }) => ({ stringValue: weekId })) } },
+  }
+  const bookingQueries = []
+  // The reservation already reads the destination slot directly, including any other occupant.
+  for (let start = 0; start < studentIds.length; start += VIP_STUDENTS_PER_QUERY) {
+    const batch = studentIds.slice(start, start + VIP_STUDENTS_PER_QUERY)
+    bookingQueries.push(runFirestoreQueryDocuments({
+      collectionId: BOOKINGS_COL,
+      fieldPaths: BOOKING_FIELDS,
+      filters: [weekFilter, {
+        fieldPath: 'studentId',
+        op: 'IN',
+        value: { arrayValue: { values: batch.map((id) => ({ stringValue: id })) } },
+      }],
+    }))
+  }
+  const [studentDocs, machineDocs, bookingResults] = await Promise.all([
     Promise.all(studentIds.map((id) => getFirestoreDocument(STUDENTS_COL, id, STUDENT_FIELDS))),
     listFirestoreCollectionDocuments(MACHINES_COL, 100, MACHINE_FIELDS),
-    runFirestoreQueryDocuments({
-      collectionId: BOOKINGS_COL, fieldPaths: BOOKING_FIELDS,
-      filters: [{ fieldPath: 'weekId', op: 'IN', value: { arrayValue: { values: weeks.map((week) => ({ stringValue: week.weekId })) } } }],
-    }),
+    Promise.all(bookingQueries),
   ])
   const result = await reconcileVipBookings({
     now, settings, rules,
     students: studentDocs.filter(Boolean).map((document) => decodeFirestoreDocument(document)),
     machines: machineDocs.map((document) => decodeFirestoreDocument(document)),
-    bookings: bookingDocs.map((document) => decodeFirestoreDocument(document)),
+    bookings: bookingResults.flat().map((document) => decodeFirestoreDocument(document)),
     reserve: reserveVipBooking,
   })
   if (result.applied && settings.vipLastAppliedWeekId !== result.nextWeekId) {

@@ -100,6 +100,7 @@ export interface VipRecurringRule {
   machineId: string;
   weekday: number; // 0=Sun, 1=Mon ... 6=Sat
   startTime: string; // HH:mm
+  effectiveFrom?: string; // YYYY-MM-DD in Minsk
   isActive: boolean;
   createdAt: number;
 }

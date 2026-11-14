@@ -117,7 +117,12 @@ export default function ManagerPanel() {
     const [bookingSearchTerm, setBookingSearchTerm] = useState('');
     const [bookingPage, setBookingPage] = useState(1);
     const [loading, setLoading] = useState(() => !cachedMachines && !cachedStudents && !cachedBanners);
-    const [activityLoading, setActivityLoading] = useState(() => !cachedBookings && !cachedFeedbacks);
+    const [bookingsLoading, setBookingsLoading] = useState(() => cachedBookings == null);
+    const [feedbackLoading, setFeedbackLoading] = useState(() => cachedFeedbacks == null);
+    const [bookingsLoadFailed, setBookingsLoadFailed] = useState(false);
+    const [feedbackLoadFailed, setFeedbackLoadFailed] = useState(false);
+    const [bookingRetry, setBookingRetry] = useState(0);
+    const [feedbackRetry, setFeedbackRetry] = useState(0);
     const [settings, setSettings] = useState<AppSettings>(() => cachedSettings ?? {
         forceShowNextWeek: false,
         forceCloseBookings: false,
@@ -151,11 +156,50 @@ export default function ManagerPanel() {
     }, [navigate]);
 
     useEffect(() => {
-        if (!sessionStorage.getItem('manager_auth')) {
-            return;
-        }
-        void refreshActivityData();
-    }, [recentBookingLimit, recentFeedbackLimit]);
+        if (!sessionStorage.getItem('manager_auth')) return;
+
+        let active = true;
+        const refreshBookings = async () => {
+            setBookingsLoading(true);
+            setBookingsLoadFailed(false);
+            try {
+                const fetchedBookings = await firestoreService.getRecentAdminBookings(recentBookingLimit);
+                if (active) setBookings(fetchedBookings);
+            } catch (error) {
+                if (!active) return;
+                console.error('Failed to load recent bookings', error);
+                setBookingsLoadFailed(true);
+            } finally {
+                if (active) setBookingsLoading(false);
+            }
+        };
+
+        void refreshBookings();
+        return () => { active = false; };
+    }, [recentBookingLimit, bookingRetry]);
+
+    useEffect(() => {
+        if (!sessionStorage.getItem('manager_auth')) return;
+
+        let active = true;
+        const refreshFeedback = async () => {
+            setFeedbackLoading(true);
+            setFeedbackLoadFailed(false);
+            try {
+                const fetchedFeedback = await firestoreService.getFeedbacks(recentFeedbackLimit);
+                if (active) setFeedbacks(fetchedFeedback);
+            } catch (error) {
+                if (!active) return;
+                console.error('Failed to load recent feedback', error);
+                setFeedbackLoadFailed(true);
+            } finally {
+                if (active) setFeedbackLoading(false);
+            }
+        };
+
+        void refreshFeedback();
+        return () => { active = false; };
+    }, [recentFeedbackLimit, feedbackRetry]);
 
     const refreshCoreData = async () => {
         setLoading(true);
@@ -179,23 +223,6 @@ export default function ManagerPanel() {
             await alertDialog('Load Failed', 'Failed to load data from database.');
         } finally {
             setLoading(false);
-        }
-    };
-
-    const refreshActivityData = async () => {
-        setActivityLoading(true);
-        try {
-            const [fetchedBookings, fetchedFeedbacks] = await Promise.all([
-                firestoreService.getRecentAdminBookings(recentBookingLimit),
-                firestoreService.getFeedbacks(recentFeedbackLimit)
-            ]);
-            setBookings(fetchedBookings);
-            setFeedbacks(fetchedFeedbacks);
-        } catch (error) {
-            console.error('Failed to load admin activity', error);
-            await alertDialog('Load Failed', 'Failed to load recent booking activity.');
-        } finally {
-            setActivityLoading(false);
         }
     };
 
@@ -321,7 +348,7 @@ export default function ManagerPanel() {
         });
         if (confirmed) {
             await firestoreService.cancelBooking(id);
-            refreshActivityData();
+            setBookingRetry((current) => current + 1);
         }
     };
 
@@ -403,8 +430,10 @@ export default function ManagerPanel() {
                 return;
             }
 
+            const now = new Date();
+            const effectiveFrom = getVipWeeks(now)[1].start;
             const candidate: VipRecurringRule = {
-                ...vipForm, id: editingVipRuleId ?? 'new-rule', isActive: true, createdAt: Date.now()
+                ...vipForm, id: editingVipRuleId ?? 'new-rule', isActive: true, createdAt: now.getTime(), effectiveFrom
             };
             const problem = getVipRuleProblem(candidate, [...vipRules.filter((rule) => rule.id !== editingVipRuleId), candidate], settings);
             if (problem) {
@@ -420,13 +449,10 @@ export default function ManagerPanel() {
                     return;
                 }
 
-                const updatedRule: VipRecurringRule = {
-                    ...currentRule,
-                    studentId: vipForm.studentId,
-                    machineId: vipForm.machineId,
-                    weekday: vipForm.weekday,
-                    startTime: vipForm.startTime
-                };
+                const scheduleChanged = (['studentId', 'machineId', 'weekday', 'startTime'] as const)
+                    .some((field) => currentRule[field] !== vipForm[field]);
+                const updatedRule: VipRecurringRule = { ...currentRule, ...vipForm };
+                if (scheduleChanged) updatedRule.effectiveFrom = effectiveFrom;
 
                 await firestoreService.updateVipRecurringRule(updatedRule);
                 setVipRules((current) => current.map((rule) => rule.id === updatedRule.id ? updatedRule : rule));
@@ -438,15 +464,7 @@ export default function ManagerPanel() {
                 return;
             }
 
-            const nextRule: VipRecurringRule = {
-                id: `vip-${Date.now()}`,
-                studentId: vipForm.studentId,
-                machineId: vipForm.machineId,
-                weekday: vipForm.weekday,
-                startTime: vipForm.startTime,
-                isActive: true,
-                createdAt: Date.now()
-            };
+            const nextRule: VipRecurringRule = { ...candidate, id: `vip-${candidate.createdAt}` };
 
             await firestoreService.addVipRecurringRule(nextRule);
             await applyVipForWeek('manual');
@@ -511,7 +529,7 @@ export default function ManagerPanel() {
             if (mode === 'manual' && result) {
                 await alertDialog(
                     result.applied ? 'VIP Sync Complete' : 'VIP Sync Needs Attention',
-                    `Checked upcoming reservations for this week and next week.\nConfirmed: ${result.success}\nReplaced: ${result.overridden}\nPast or already used: ${result.skipped}\nRules needing attention: ${result.blocked}\nFailed: ${result.failed}`
+                    `Checked upcoming reservations for this week and next week.\nConfirmed: ${result.success}\nReplaced: ${result.overridden}\nPast, already used, or before rule starts: ${result.skipped}\nRules needing attention: ${result.blocked}\nFailed: ${result.failed}`
                 );
             }
         } catch (error) {
@@ -646,7 +664,7 @@ export default function ManagerPanel() {
             try {
                 await firestoreService.clearAllBookings();
                 await alertDialog('Bookings Cleared', 'All bookings were deleted.');
-                refreshActivityData();
+                setBookingRetry((current) => current + 1);
             } catch (e) {
                 await alertDialog('Delete Failed', 'Error: ' + e);
             } finally {
@@ -1073,12 +1091,12 @@ export default function ManagerPanel() {
                     </div>
 
                     <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '12px' }}>
-                        {settings.vipAutoEnabled !== false ? 'Auto mode ON' : 'Auto mode OFF'} · Checking {vipWeeks[0].start} – {vipWeeks[1].end}. Upcoming reservations are checked each week; completed slots are kept.
+                        {settings.vipAutoEnabled !== false ? 'Auto mode ON' : 'Auto mode OFF'} · Checking {vipWeeks[0].start} – {vipWeeks[1].end}. New rules and schedule changes start the week of {vipWeeks[1].start}.
                     </div>
 
                     {vipApplyStatus && (
                         <div className="glass-panel" style={{ padding: '10px 12px', borderRadius: '10px', marginBottom: '12px', border: '1px solid rgba(16,185,129,0.35)' }}>
-                            {vipApplyStatus.mode === 'auto' ? 'Auto' : 'Manual'} sync {vipApplyStatus.applied ? 'complete' : 'needs attention'} — Confirmed: {vipApplyStatus.success}, Replaced: {vipApplyStatus.overridden}, Past or already used: {vipApplyStatus.skipped}, Rules needing attention: {vipApplyStatus.blocked}, Failed: {vipApplyStatus.failed}.
+                            {vipApplyStatus.mode === 'auto' ? 'Auto' : 'Manual'} sync {vipApplyStatus.applied ? 'complete' : 'needs attention'} — Confirmed: {vipApplyStatus.success}, Replaced: {vipApplyStatus.overridden}, Skipped: {vipApplyStatus.skipped}, Rules needing attention: {vipApplyStatus.blocked}, Failed: {vipApplyStatus.failed}.
                         </div>
                     )}
 
@@ -1147,7 +1165,7 @@ export default function ManagerPanel() {
                         <button onClick={handleSaveVipRule} disabled={addingVipRule || applyingVipRules} className="glass-button" style={{ padding: '10px 14px', borderRadius: '8px' }}>
                             {addingVipRule
                                 ? editingVipRuleId ? 'Saving Edit...' : 'Adding VIP...'
-                                : editingVipRuleId ? 'Save Edit & Sync Bookings' : 'Add VIP Rule'}
+                                : editingVipRuleId ? 'Save for Next Week' : 'Add VIP Rule for Next Week'}
                         </button>
                         {editingVipRuleId && (
                             <button onClick={resetVipForm} disabled={addingVipRule || applyingVipRules} className="glass-button" style={{ padding: '10px 14px', borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -1170,6 +1188,7 @@ export default function ManagerPanel() {
                                             <div style={{ marginTop: '6px', fontSize: '12px', color: problem || !student || !machine || machine.status === 'maintenance' ? '#fca5a5' : 'var(--text-muted)' }}>
                                                 {problem || (!student ? 'Student no longer exists' : !machine ? 'Machine no longer exists' : machine.status === 'maintenance' ? 'Machine is under maintenance' : vipWeeks.map((week) => {
                                                     const date = getVipRuleDate(rule, week);
+                                                    if (rule.effectiveFrom && date < rule.effectiveFrom) return `${date}: Before rule starts`;
                                                     const booked = vipBookings.some((booking) => booking.id === getVipSlotId(rule, date)
                                                         && booking.studentId === rule.studentId && booking.date === date
                                                         && booking.weekId === week.weekId && booking.machineId === rule.machineId
@@ -1492,6 +1511,12 @@ export default function ManagerPanel() {
                     />
                 </div>
 
+                {bookingsLoadFailed && (
+                    <div className="glass-panel" style={{ padding: '12px', marginBottom: '12px' }}>
+                        <p role="alert">Could not load recent bookings.</p>
+                        <button className="glass-button" onClick={() => setBookingRetry((current) => current + 1)}>Retry bookings</button>
+                    </div>
+                )}
                 <div className="glass-panel" style={{ borderRadius: '16px', overflow: 'hidden', background: 'none', border: 'none', padding: 0 }}>
                     {filteredBookings.length > 0 ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -1526,9 +1551,9 @@ export default function ManagerPanel() {
                                 );
                             })}
                         </div>
-                    ) : (
+                    ) : !bookingsLoadFailed && (
                         <div className="glass-panel" style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)', borderRadius: '16px' }}>
-                            {activityLoading ? 'Loading booking activity...' : `No bookings found matching "${bookingSearchTerm}"`}
+                            {bookingsLoading ? 'Loading booking activity...' : `No bookings found matching "${bookingSearchTerm}"`}
                         </div>
                     )}
                 </div>
@@ -1536,7 +1561,7 @@ export default function ManagerPanel() {
                 {(filteredBookings.length > 0 || bookings.length > 0) && (
                     <div style={{ marginTop: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
                         <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                            Page {bookingPage} of {totalBookingPages}{activityLoading ? ' • Refreshing…' : ''}
+                            Page {bookingPage} of {totalBookingPages}{bookingsLoading ? ' • Refreshing…' : ''}
                         </span>
                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                             <button
@@ -1555,7 +1580,7 @@ export default function ManagerPanel() {
                             >
                                 Next
                             </button>
-                            {!bookingSearchTerm && bookings.length >= recentBookingLimit && (
+                            {!bookingSearchTerm && !bookingsLoading && bookings.length >= recentBookingLimit && (
                                 <button
                                     className="glass-button"
                                     onClick={() => setRecentBookingLimit((current) => current + INITIAL_RECENT_BOOKINGS_LIMIT)}
@@ -1581,7 +1606,7 @@ export default function ManagerPanel() {
                             Reply to resident suggestions and bugs here. Your answer will appear inside their dashboard.
                         </div>
                     </div>
-                    {!activityLoading && feedbacks.length >= recentFeedbackLimit && (
+                    {!feedbackLoading && feedbacks.length >= recentFeedbackLimit && (
                         <button
                             className="glass-button"
                             onClick={() => setRecentFeedbackLimit((current) => current + INITIAL_RECENT_FEEDBACK_LIMIT)}
@@ -1591,6 +1616,12 @@ export default function ManagerPanel() {
                         </button>
                     )}
                 </div>
+                {feedbackLoadFailed && (
+                    <div className="glass-panel" style={{ padding: '12px', marginBottom: '12px' }}>
+                        <p role="alert">Could not load recent feedback.</p>
+                        <button className="glass-button" onClick={() => setFeedbackRetry((current) => current + 1)}>Retry feedback</button>
+                    </div>
+                )}
                 <div className="glass-panel" style={{ padding: '12px', borderRadius: '18px', maxHeight: '620px', overflowY: 'auto' }}>
                     {feedbacks.length > 0 ? (
                         <div style={{ display: 'grid', gap: '14px' }}>
@@ -1790,9 +1821,9 @@ export default function ManagerPanel() {
                                 );
                             })}
                         </div>
-                    ) : (
+                    ) : !feedbackLoadFailed && (
                         <div style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                            {activityLoading ? 'Loading recent feedback...' : 'No feedback yet.'}
+                            {feedbackLoading ? 'Loading recent feedback...' : 'No feedback yet.'}
                         </div>
                     )}
                 </div>

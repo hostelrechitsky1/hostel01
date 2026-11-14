@@ -64,7 +64,7 @@ export const reconcileVipBookings = async ({ now = new Date(), settings, rules, 
 
     for (const week of weeks) {
       const date = getVipRuleDate(rule, week)
-      if (`${date}T${rule.startTime}` <= localNow) {
+      if ((rule.effectiveFrom && date < rule.effectiveFrom) || `${date}T${rule.startTime}` <= localNow) {
         result.skipped += 1
         continue
       }

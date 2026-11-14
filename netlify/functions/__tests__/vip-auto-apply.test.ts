@@ -21,6 +21,7 @@ const settings = {
   slotDurationMinutes: 90, vipAutoEnabled: true, vipLastAppliedWeekId: '2026-W44',
   topAlert: { message: '', isActive: false, type: 'info' }, unrelatedSetting: 'keep me',
 }
+type BookingFilter = { fieldPath: string; value: { arrayValue: { values: { stringValue: string }[] } } }
 let database: Map<string, { name: string; fields: Record<string, unknown>; updateTime: string }>
 let revision: number
 const put = (name: string, fields: Record<string, unknown>) => {
@@ -45,7 +46,10 @@ beforeEach(() => {
   put('machines/machine-1', { id: 'machine-1', name: 'Machine 1', status: 'available' })
   firestoreMocks.getFirestoreDocument.mockImplementation(async (collection: string, id: string) => database.get(`${collection}/${id}`) ?? null)
   firestoreMocks.listFirestoreCollectionDocuments.mockImplementation(async (collection: string) => [...database.values()].filter((document) => document.name.startsWith(`${collection}/`)))
-  firestoreMocks.runFirestoreQueryDocuments.mockImplementation(async () => [...database.values()].filter((document) => document.name.startsWith('bookings/')))
+  firestoreMocks.runFirestoreQueryDocuments.mockImplementation(async ({ collectionId, filters }: { collectionId: string; filters: BookingFilter[] }) => (
+    [...database.values()].filter((document) => document.name.startsWith(`${collectionId}/`)
+      && filters.every(({ fieldPath, value }) => value.arrayValue.values.some(({ stringValue }) => document.fields[fieldPath] === stringValue)))
+  ))
   firestoreMocks.commitFirestoreWrites.mockImplementation(async (writes) => {
     // Validate the complete commit first, so failures model atomic Firestore writes.
     for (const write of writes) {
@@ -103,6 +107,18 @@ describe('VIP reservation reconciliation', () => {
     expect(result).toMatchObject({ applied: true, overridden: 1 })
     expect(database.has('bookingLimits/other-student_2026-W43')).toBe(false)
     expect(database.get('bookings/2026-10-24_machine-1_21-00')?.fields.studentId).toBe('student-1')
+  })
+
+  it('preserves both current-week bookings when the edited rule starts next week', async () => {
+    const oldVipSlot = seedBooking('2026-10-24')
+    const occupiedSlot = seedBooking('2026-10-24', '21:00', 'other-student')
+    put('vipRecurringRules/rule-1', { ...rule, effectiveFrom: '2026-10-26' })
+
+    expect(await applyVipRecurringForNextWeek({ now })).toMatchObject({ applied: true, success: 1, skipped: 1, overridden: 0 })
+    expect(database.get(`bookings/${oldVipSlot}`)?.fields.studentId).toBe('student-1')
+    expect(database.get(`bookings/${occupiedSlot}`)?.fields.studentId).toBe('other-student')
+    expect(database.get('bookingLimits/other-student_2026-W43')?.fields.bookingId).toBe(occupiedSlot)
+    expect(database.get('bookings/2026-10-31_machine-1_21-00')?.fields.studentId).toBe('student-1')
   })
 
   it('repairs a stale weekly limit pointing to a missing booking', async () => {
@@ -173,6 +189,28 @@ describe('VIP reservation reconciliation', () => {
     expect(firestoreMocks.listFirestoreCollectionDocuments.mock.calls.some(([collection]) => collection === 'students')).toBe(false)
     const studentReads = firestoreMocks.getFirestoreDocument.mock.calls.filter(([collection]) => collection === 'students')
     expect(studentReads).toEqual([['students', 'student-1', ['id', 'name', 'roomNumber']]])
+  })
+
+  it('queries only active VIP students in both weeks and batches at the Firestore limit', async () => {
+    for (let index = 2; index <= 16; index += 1) {
+      put(`vipRecurringRules/rule-${index}`, { ...rule, id: `rule-${index}`, studentId: `student-${index}`, machineId: `machine-${index}` })
+    }
+    put('vipRecurringRules/inactive', { ...rule, id: 'inactive', studentId: 'unrelated', isActive: false })
+
+    await applyVipRecurringForNextWeek({ now })
+
+    const bookingQueries = firestoreMocks.runFirestoreQueryDocuments.mock.calls.map(([options]) => options)
+    expect(bookingQueries).toHaveLength(2)
+    for (const { collectionId, filters } of bookingQueries) {
+      expect(collectionId).toBe('bookings')
+      expect(filters[0]).toEqual({ fieldPath: 'weekId', op: 'IN', value: { arrayValue: { values: [
+        { stringValue: '2026-W43' }, { stringValue: '2026-W44' },
+      ] } } })
+      expect(filters[1]).toMatchObject({ fieldPath: 'studentId', op: 'IN' })
+    }
+    const batches: { stringValue: string }[][] = bookingQueries.map(({ filters }) => filters[1].value.arrayValue.values)
+    expect(batches.map((batch) => batch.length)).toEqual([15, 1])
+    expect(batches.flat().map(({ stringValue }) => stringValue)).toEqual(Array.from({ length: 16 }, (_, index) => `student-${index + 1}`))
   })
 
   it('reports a missing VIP student as blocked without creating a booking', async () => {

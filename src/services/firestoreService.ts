@@ -541,8 +541,9 @@ export const firestoreService = {
         const result = await runTransaction(db, async (transaction) => {
             const ruleSnapshot = await transaction.get(doc(db, VIP_RULES_COL, rule.id));
             const currentRule = ruleSnapshot.data() as VipRecurringRule | undefined;
-            if (!currentRule?.isActive || ['studentId', 'machineId', 'weekday', 'startTime'].some((field) => (
-                currentRule[field as keyof VipRecurringRule] !== rule[field as keyof VipRecurringRule]
+            if (!currentRule?.isActive || (currentRule.effectiveFrom && booking.date < currentRule.effectiveFrom)
+                || (['studentId', 'machineId', 'weekday', 'startTime', 'effectiveFrom'] as const).some((field) => (
+                currentRule[field] !== rule[field]
             ))) throw new Error('VIP rule changed during sync. Retry with the saved rule.');
             const ids = [...new Set([booking.id, ...previous.map((item) => item.id)])];
             const snapshots = new Map(await Promise.all(ids.map(async (id) => (

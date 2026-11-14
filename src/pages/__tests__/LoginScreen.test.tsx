@@ -51,6 +51,25 @@ describe('resident login', () => {
         expect(bookingService.getCurrentUser()).toEqual(student);
         expect(raf).not.toHaveBeenCalled();
     });
+    it('warms the shared dashboard and only preloads history for the resident who signs in', async () => {
+        const roommate = { ...student, id: 'roommate', name: 'Other Resident' };
+        mocks.lookup.mockResolvedValue([student, roommate]);
+        const idleCallbacks: IdleRequestCallback[] = [];
+        vi.stubGlobal('requestIdleCallback', (callback: IdleRequestCallback) => idleCallbacks.push(callback));
+
+        await openNames();
+        act(() => {
+            idleCallbacks.forEach((callback) => callback({ didTimeout: false, timeRemaining: () => 20 }));
+        });
+
+        expect(mocks.warmup.mock.calls).toEqual([[undefined, { roomNumber: student.roomNumber }]]);
+
+        fireEvent.click(screen.getByRole('button', { name: 'VIP Resident' }));
+        expect(mocks.warmup.mock.calls).toEqual([
+            [undefined, { roomNumber: student.roomNumber }],
+            [student.id, { includeRecentBookings: true, roomNumber: student.roomNumber }],
+        ]);
+    });
     it('can sign in with corrupted saved accounts instead of leaving a spinner on the name', async () => {
         window.localStorage.setItem('hostel_saved_accounts', '{broken json');
         await openNames();

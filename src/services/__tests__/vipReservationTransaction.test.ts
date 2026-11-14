@@ -80,4 +80,10 @@ describe('manager VIP transaction', () => {
         expect(data.get(`bookings/${old.id}`)).toEqual(old);
         expect(writes).toHaveLength(0);
     });
+
+    it('rejects an in-flight reservation when only the rule start date changes', async () => {
+        data.set('vipRecurringRules/rule', { ...rule, effectiveFrom: '2026-11-02' });
+        await expect(firestoreService.reserveVipBooking(booking, [old], rule)).rejects.toThrow('VIP rule changed');
+        expect(writes).toHaveLength(0);
+    });
 });
