@@ -2,6 +2,7 @@ import type { AppSettings, Banner, Booking, Machine } from '../types';
 import { normalizeBannerRecord } from '../utils/bannerImages';
 import {
     normalizeWeekIdsForResidentCache,
+    RESIDENT_CACHE_VERSION,
     sortBookingsChronologically,
     sortMachines,
     sortStudentBookingsByRecent,
@@ -65,6 +66,7 @@ export const residentBootstrapService = {
 
         const params = new URLSearchParams();
         params.set('weeks', normalizedWeekIds.join(','));
+        params.set('v', RESIDENT_CACHE_VERSION);
 
         if (includeBanners) {
             params.set('includeBanners', '1');

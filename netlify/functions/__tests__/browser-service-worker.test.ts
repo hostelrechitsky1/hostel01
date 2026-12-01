@@ -42,3 +42,23 @@ describe('browser service worker asset loading', () => {
         await expect(worker.fetchAsset()).rejects.toThrow('offline');
     });
 });
+
+it('drops the previous release caches when the new worker activates', async () => {
+    const handlers = new Map();
+    const previous = ['app-static-v13', 'banner-images-v13', 'resident-api-v13'];
+    const current = ['app-static-v14', 'banner-images-v14', 'resident-api-v14'];
+    const remove = vi.fn().mockResolvedValue(true);
+    const claim = vi.fn().mockResolvedValue(undefined);
+    runInNewContext(source, {
+        self: { addEventListener: (name, callback) => handlers.set(name, callback), clients: { claim } },
+        caches: { keys: async () => [...previous, ...current], delete: remove },
+        Promise,
+    });
+
+    let activation: Promise<void>;
+    handlers.get('activate')({ waitUntil: (result: Promise<void>) => { activation = result; } });
+    await activation!;
+
+    expect(remove.mock.calls.map(([name]) => name)).toEqual(previous);
+    expect(claim).toHaveBeenCalledOnce();
+});

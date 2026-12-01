@@ -1,7 +1,8 @@
 import { getBrowserStorage } from '../utils/browserStorage';
 import type { AppSettings, Banner, Booking, Feedback, Machine } from '../types';
 
-const CACHE_PREFIX = 'hostel-cache:v4';
+export const RESIDENT_CACHE_VERSION = 'v5';
+const CACHE_PREFIX = `hostel-cache:${RESIDENT_CACHE_VERSION}`;
 
 export const CACHE_MAX_AGE_MS = {
     banners: 10 * 60 * 1000,
