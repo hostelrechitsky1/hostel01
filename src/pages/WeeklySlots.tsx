@@ -13,7 +13,6 @@ import {
     formatBelarusDate,
     formatBelarusLongDateLabel,
     formatBelarusWeekdayLabel,
-    getActiveBookingWeekStart,
     getAutoOpenWindowDisplay,
     getBelarusDate,
     getBelarusNow,
@@ -21,8 +20,6 @@ import {
     getBelarusWeekId,
     getBelarusWeekStart,
     getBelarusWeekday,
-    getNextAutoOpenDate,
-    isAutoBookingWindowOpen,
     isSameBelarusDay,
     parseBelarusDateTime,
 } from '../utils/time';
@@ -33,6 +30,8 @@ import { hapticSelection, hapticSuccess } from '../utils/haptics';
 import { notifyError, notifyInfo, notifySuccess } from '../utils/notify';
 import { getBookNowFailureMessage, isBookingAvailabilityConflict } from '../utils/bookingMutations';
 import { buildTimeSlots, getSlotDurationMinutes } from '../utils/slotSchedule';
+import { useBookingClock } from '../utils/useBookingClock';
+import { getReleasedStudentBookingWeek } from '../../shared/student-booking-schedule.js';
 
 let residentLiveServicePromise: Promise<typeof import('../services/residentLiveService')> | null = null;
 let residentMutationsServicePromise: Promise<typeof import('../services/residentMutationsService')> | null = null;
@@ -131,7 +130,7 @@ export default function WeeklySlots() {
             switchLanguage: 'Русский',
         };
 
-    const [clockNow, setClockNow] = useState(() => new Date());
+    const clockNow = useBookingClock();
     const currentDayKey = formatBelarusDate(getBelarusDate(clockNow));
     const currentWeekStartKey = formatBelarusDate(getBelarusWeekStart(getBelarusDate(clockNow)));
     const weekIds = useMemo(() => {
@@ -156,13 +155,9 @@ export default function WeeklySlots() {
     const [pendingSlotId, setPendingSlotId] = useState<string | null>(null);
     const isMountedRef = useRef(true);
 
-    const isBookingOpen = settings.forceShowNextWeek || isAutoBookingWindowOpen(clockNow, settings);
-    const activeBookingWeekStartKey = formatBelarusDate(settings.forceShowNextWeek
-        ? addBelarusDays(getBelarusWeekStart(getBelarusDate(clockNow)), 7)
-        : getActiveBookingWeekStart(clockNow, settings));
+    const { start: activeBookingWeekStartKey, weekId: activeBookingWeekId } = getReleasedStudentBookingWeek(clockNow);
     const activeBookingWeekStart = useMemo(() => parseBelarusDateTime(activeBookingWeekStartKey), [activeBookingWeekStartKey]);
     const activeBookingWeekEnd = useMemo(() => getBelarusWeekEnd(activeBookingWeekStart), [activeBookingWeekStart]);
-    const activeBookingWeekId = useMemo(() => getBelarusWeekId(activeBookingWeekStart), [activeBookingWeekStart]);
     const slotDurationMinutes = useMemo(() => getSlotDurationMinutes(settings), [settings]);
     const timeSlots = useMemo(() => buildTimeSlots(slotDurationMinutes), [slotDurationMinutes]);
     const displayStart = useMemo(() => {
@@ -191,7 +186,7 @@ export default function WeeklySlots() {
     const userWeeklyBooking = useMemo(() => (
         bookings.find((booking) => booking.studentId === userId && booking.weekId === activeBookingWeekId) ?? null
     ), [activeBookingWeekId, bookings, userId]);
-    const windowDisplay = getAutoOpenWindowDisplay(settings);
+    const windowDisplay = getAutoOpenWindowDisplay();
     const totalCells = timeSlots.length * Math.max(machines.length, 1);
     const bookedCells = selectedDateBookings.length;
     const freeCells = isMaintenanceDay
@@ -204,23 +199,6 @@ export default function WeeklySlots() {
                 ))
             )).length;
         }, 0);
-
-    useEffect(() => {
-        const refreshClock = () => setClockNow(new Date());
-        const intervalId = window.setInterval(refreshClock, 60_000);
-        const nextOpening = getNextAutoOpenDate(new Date(), settings).getTime();
-        const openingTimerId = window.setTimeout(refreshClock, Math.max(nextOpening - Date.now(), 0) + 100);
-        const handleVisibilityChange = () => {
-            if (document.visibilityState === 'visible') refreshClock();
-        };
-        document.addEventListener('visibilitychange', handleVisibilityChange);
-
-        return () => {
-            window.clearInterval(intervalId);
-            window.clearTimeout(openingTimerId);
-            document.removeEventListener('visibilitychange', handleVisibilityChange);
-        };
-    }, [activeBookingWeekStartKey, settings]);
 
     useEffect(() => {
         isMountedRef.current = true;
@@ -332,7 +310,7 @@ export default function WeeklySlots() {
             booking.machineId === machine.id && booking.startTime === time
         ));
 
-        if (settings.forceCloseBookings || !isBookingOpen || !isSelectedInActiveWeek || isMaintenanceDay || machine.status !== 'available' || isPastSlot(selectedDate, time) || existingSlotBooking) {
+        if (settings.forceCloseBookings || !isSelectedInActiveWeek || isMaintenanceDay || machine.status !== 'available' || isPastSlot(selectedDate, time) || existingSlotBooking) {
             notifyError(t.unavailable);
             return;
         }
@@ -576,7 +554,7 @@ export default function WeeklySlots() {
                                 const slotId = `${selectedDateKey}_${machine.id}_${time.replace(':', '-')}`;
                                 const isPending = pendingSlotId === slotId;
                                 const isPast = isPastSlot(selectedDate, time);
-                                const isUnavailable = settings.forceCloseBookings || !isBookingOpen || !isSelectedInActiveWeek || isMaintenanceDay || machine.status === 'maintenance' || isPast;
+                                const isUnavailable = settings.forceCloseBookings || !isSelectedInActiveWeek || isMaintenanceDay || machine.status === 'maintenance' || isPast;
                                 const isBookedByUser = booking?.studentId === user.id;
                                 const canBook = !booking && !isUnavailable && !userWeeklyBooking;
 

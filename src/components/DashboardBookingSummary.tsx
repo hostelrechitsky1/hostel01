@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Activity, Calendar, CheckCircle, Download, History, WashingMachine as Washer, XCircle } from 'lucide-react';
 import type { AppSettings, Booking, Machine, Student } from '../types';
-import { addBelarusMinutes, formatBelarusLongDateLabel, formatBelarusLongDateYearLabel, formatBelarusShortDateLabel, getBelarusNow, parseBelarusDateTime } from '../utils/time';
+import { addBelarusDays, addBelarusMinutes, formatBelarusDate, formatBelarusLongDateLabel, formatBelarusLongDateYearLabel, formatBelarusShortDateLabel, getBelarusNow, parseBelarusDateTime } from '../utils/time';
 import { hapticSelection, hapticSuccess } from '../utils/haptics';
 import { ActionSpinner } from './ActionSpinner';
 import { getCancelBookingFailureMessage } from '../utils/bookingMutations';
@@ -15,6 +15,8 @@ interface DashboardBookingSummaryProps {
     recentBookings: Booking[];
     recentBookingsLoading: boolean;
     settings: AppSettings;
+    now: Date;
+    releasedWeekStart: string | null;
     isRussian?: boolean;
     onBookingCancelled: (bookingId: string) => void;
 }
@@ -31,6 +33,8 @@ export default function DashboardBookingSummary({
     recentBookings,
     recentBookingsLoading,
     settings,
+    now,
+    releasedWeekStart,
     isRussian = false,
     onBookingCancelled
 }: DashboardBookingSummaryProps) {
@@ -72,33 +76,39 @@ export default function DashboardBookingSummary({
             cancelling: 'Cancelling...',
             cancelSuccess: 'Booking cancelled. The slot is now free again.',
         };
-    const [cancelModalBooking, setCancelModalBooking] = useState<Booking | null>(null);
+    const [bookingToCancel, setCancelModalBooking] = useState<Booking | null>(null);
     const [cancelModalMessage, setCancelModalMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
     const [cancelBookingId, setCancelBookingId] = useState<string | null>(null);
     const slotDurationMinutes = useMemo(() => getSlotDurationMinutes(settings), [settings]);
+    const releasedWeekEnd = releasedWeekStart && formatBelarusDate(addBelarusDays(parseBelarusDateTime(releasedWeekStart), 6));
 
     const { upcomingBookings, history } = useMemo(() => {
-        const chronological = [...recentBookings].sort((left, right) =>
-            new Date(left.date + 'T' + left.startTime).getTime() - new Date(right.date + 'T' + right.startTime).getTime()
-        );
+        const chronological = recentBookings.filter((booking) => booking.studentId === user.id)
+            .sort((left, right) => `${left.date}T${left.startTime}`.localeCompare(`${right.date}T${right.startTime}`));
+        const belarusNow = getBelarusNow(now);
+        const upcoming = [];
+        const past = [];
 
-        const now = getBelarusNow();
-        const upcoming = chronological.filter((booking) => (
-            addBelarusMinutes(parseBelarusDateTime(booking.date, booking.startTime), getBookingDurationMinutes(booking, slotDurationMinutes)) > now
-        ));
-        const past = chronological
-            .filter((booking) => (
-                addBelarusMinutes(parseBelarusDateTime(booking.date, booking.startTime), getBookingDurationMinutes(booking, slotDurationMinutes)) <= now
-            ))
-            .reverse();
+        for (const booking of chronological) {
+            const start = parseBelarusDateTime(booking.date, booking.startTime);
+            const end = addBelarusMinutes(start, getBookingDurationMinutes(booking, slotDurationMinutes));
+            if (end <= belarusNow) {
+                past.push(booking);
+            } else if (releasedWeekStart && releasedWeekEnd && booking.date >= releasedWeekStart && booking.date <= releasedWeekEnd) {
+                upcoming.push(booking);
+            }
+        }
 
         return {
             upcomingBookings: upcoming,
-            history: past.slice(0, 3)
+            history: past.slice(-3).reverse()
         };
-    }, [recentBookings, slotDurationMinutes]);
+    }, [recentBookings, user.id, now, slotDurationMinutes, releasedWeekStart, releasedWeekEnd]);
 
     const primaryUpcomingBooking = upcomingBookings[0] || null;
+    const cancelModalBooking = bookingToCancel && (
+        cancelModalMessage?.type === 'success' || upcomingBookings.some((booking) => booking.id === bookingToCancel.id)
+    ) ? bookingToCancel : null;
 
     const formatUtcForIcs = (date: Date) => {
         return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');

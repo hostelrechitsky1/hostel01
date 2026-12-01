@@ -19,12 +19,14 @@ import {
     getBelarusWeekStart,
     getBelarusWeekday,
     getBelarusWeekId,
-    getActiveBookingWeekStart,
     isAutoBookingWindowOpen,
     isSameBelarusDay,
     getNextAutoOpenDate,
-    getAutoOpenWindowDisplay
+    getAutoOpenWindowDisplay,
+    parseBelarusDateTime,
 } from '../utils/time';
+import { getReleasedStudentBookingWeek } from '../../shared/student-booking-schedule.js';
+import { useBookingClock } from '../utils/useBookingClock';
 import { preloadDashboardRoute } from '../utils/preloadRoutes';
 import { useSlowLoadFlag } from '../utils/useSlowLoadFlag';
 import { hapticSelection, hapticSoftPulse, hapticSuccess } from '../utils/haptics';
@@ -72,7 +74,7 @@ export default function BookingFlow() {
     const userId = user?.id ?? '';
     const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
     const [statusCountdownComplete, setStatusCountdownComplete] = useState(false);
-    const [bookingClock, setBookingClock] = useState(() => new Date());
+    const bookingClock = useBookingClock();
     const bookingWeekIds = useMemo(() => {
         const currentWeekStart = getBelarusWeekStart(getBelarusDate(bookingClock));
         return [
@@ -377,14 +379,9 @@ export default function BookingFlow() {
         };
     }, [liveSyncRequested, reloadKey, selectedDateKey, userId]);
 
-    const isNextWeekOpen = settings.forceShowNextWeek || isAutoBookingWindowOpen(bookingClock, settings);
-    const activeBookingWeekStart = useMemo(() => {
-        if (settings.forceShowNextWeek) {
-            return addBelarusDays(getBelarusWeekStart(getBelarusDate(bookingClock)), 7);
-        }
-
-        return getActiveBookingWeekStart(bookingClock, settings);
-    }, [bookingClock, settings]);
+    const isNextWeekOpen = isAutoBookingWindowOpen(bookingClock);
+    const { start: activeBookingWeekStartKey } = getReleasedStudentBookingWeek(bookingClock);
+    const activeBookingWeekStart = useMemo(() => parseBelarusDateTime(activeBookingWeekStartKey), [activeBookingWeekStartKey]);
     const slotDurationMinutes = useMemo(() => getSlotDurationMinutes(settings), [settings]);
     const timeSlots = useMemo(() => buildTimeSlots(slotDurationMinutes), [slotDurationMinutes]);
 
@@ -607,7 +604,7 @@ export default function BookingFlow() {
         }
         if (statusCountdownComplete) return;
 
-        const targetTime = getNextAutoOpenDate(new Date(), settings).getTime();
+        const targetTime = getNextAutoOpenDate().getTime();
         let openingHandled = false;
         setStatusCountdownComplete(false);
 
@@ -628,7 +625,6 @@ export default function BookingFlow() {
                     openingHandled = true;
                     liveSyncReasonRef.current = 'interaction';
                     setLiveSyncRequested(true);
-                    setBookingClock(new Date(now));
                     setStatusCountdownComplete(true);
                 }
             }
@@ -639,7 +635,7 @@ export default function BookingFlow() {
         return () => clearInterval(timer);
     }, [settings, statusCountdownComplete]);
 
-    const windowDisplay = getAutoOpenWindowDisplay(settings);
+    const windowDisplay = getAutoOpenWindowDisplay();
     const isOpenStatusView = showStatusView && !settings.forceCloseBookings && isNextWeekOpen;
 
     useEffect(() => {
@@ -815,10 +811,7 @@ export default function BookingFlow() {
 
                     {isOpenStatusView && (
                         <button
-                            onClick={() => {
-                                setBookingClock(new Date());
-                                navigate('/book');
-                            }}
+                            onClick={() => navigate('/book')}
                             className="primary-button"
                             style={{
                                 padding: '16px 32px',

@@ -73,9 +73,12 @@ vi.mock('../../utils/time', async (importOriginal) => {
         ...actual,
         getBelarusNow: vi.fn(() => new Date('2026-05-04T06:00:00Z')),
         getBelarusDate: vi.fn(() => new Date(Date.UTC(2026, 4, 4))),
-        getActiveBookingWeekStart: vi.fn(() => new Date(Date.UTC(2026, 4, 4))),
     };
 });
+
+vi.mock('../../../shared/student-booking-schedule.js', () => ({
+    getReleasedStudentBookingWeek: () => ({ start: '2026-05-04', end: '2026-05-10', weekId: '2026-W19' }),
+}));
 
 describe('WeeklySlots', () => {
     beforeEach(() => {

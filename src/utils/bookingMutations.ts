@@ -1,6 +1,7 @@
 export type BookingMutationErrorCode =
     | 'slot_conflict'
     | 'weekly_limit'
+    | 'week_not_open'
     | 'unknown_conflict'
     | 'system_error';
 
@@ -13,6 +14,7 @@ export type CancelBookingMutationErrorCode =
 const BOOKING_MUTATION_ERROR_CODES = new Set<BookingMutationErrorCode>([
     'slot_conflict',
     'weekly_limit',
+    'week_not_open',
     'unknown_conflict',
     'system_error',
 ]);

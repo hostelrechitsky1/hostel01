@@ -9,9 +9,11 @@ import { LogOut, AlertCircle, AlertTriangle, Info, Activity, ChevronDown, Check,
 import BannerCarousel from '../components/BannerCarousel';
 import { DataLoadNotice } from '../components/DataLoadNotice';
 import { warmBannerImages } from '../utils/bannerImages';
-import { addBelarusDays, formatBelarusClockLabel, formatBelarusDate, getActiveBookingWeekStart, getBelarusDate, getBelarusWeekStart, getBelarusWeekday, getBelarusWeekId, isAutoBookingWindowOpen } from '../utils/time';
+import { addBelarusDays, formatBelarusClockLabel, formatBelarusDate, getBelarusDate, getBelarusWeekStart, getBelarusWeekday, getBelarusWeekId, parseBelarusDateTime } from '../utils/time';
 import { preloadBookingRoute, preloadWeeklySlotsRoute } from '../utils/preloadRoutes';
 import { useSlowLoadFlag } from '../utils/useSlowLoadFlag';
+import { useBookingClock } from '../utils/useBookingClock';
+import { getReleasedStudentBookingWeek } from '../../shared/student-booking-schedule.js';
 import { useViewportActivation } from '../utils/useViewportActivation';
 import { warmResidentAppData } from '../utils/warmResidentApp';
 import { hapticSelection, hapticSoftPulse } from '../utils/haptics';
@@ -250,13 +252,15 @@ export default function Dashboard() {
     const weeklySlotsTourRef = useRef<ResidentTourHandle | null>(null);
     const roommateHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const suppressRoommateClickRef = useRef(false);
+    const bookingClock = useBookingClock();
+    const currentWeekStartKey = formatBelarusDate(getBelarusWeekStart(getBelarusDate(bookingClock)));
     const dashboardWeekIds = useMemo(() => {
-        const currentWeekStart = getBelarusWeekStart(getBelarusDate());
+        const currentWeekStart = parseBelarusDateTime(currentWeekStartKey);
         return [
             getBelarusWeekId(currentWeekStart),
             getBelarusWeekId(addBelarusDays(currentWeekStart, 7))
         ];
-    }, []);
+    }, [currentWeekStartKey]);
     const cachedDashboardSnapshot = useMemo(
         () => residentSnapshotService.getCachedDashboardSnapshot(dashboardWeekIds),
         [dashboardWeekIds]
@@ -289,6 +293,7 @@ export default function Dashboard() {
     const [recentBookingsLoading, setRecentBookingsLoading] = useState(() => Boolean(userId) && !hasCachedRecentBookings);
     const [recentBookingsHydrated, setRecentBookingsHydrated] = useState(() => hasCachedRecentBookings);
     const [settings, setSettings] = useState<AppSettings>(() => cachedSettings ?? DEFAULT_APP_SETTINGS);
+    const [scheduleLoaded, setScheduleLoaded] = useState(() => cachedSettings !== undefined);
     const [reloadKey, setReloadKey] = useState(0);
     const [loadIssue, setLoadIssue] = useState<'saved' | 'error' | null>(null);
     const [loadErrorMessage, setLoadErrorMessage] = useState<string | null>(null);
@@ -691,6 +696,7 @@ export default function Dashboard() {
                     setMachines(snapshot.machines);
                     setWeekBookings(snapshot.weekBookings);
                     setSettings(snapshot.settings);
+                    setScheduleLoaded(true);
                     setBanners(snapshot.banners ?? []);
                 });
 
@@ -870,15 +876,11 @@ export default function Dashboard() {
     }, [hasCachedRecentBookings, reloadKey, userId]);
     /* eslint-enable react-hooks/set-state-in-effect */
 
-    const isNextWeekOpen = settings.forceShowNextWeek || isAutoBookingWindowOpen(new Date(), settings);
-    const activeBookingWeekStart = settings.forceShowNextWeek
-        ? addBelarusDays(getBelarusWeekStart(getBelarusDate()), 7)
-        : getActiveBookingWeekStart(new Date(), settings);
-    const activeBookingWeekId = getBelarusWeekId(activeBookingWeekStart);
+    const { start: releasedWeekStartKey, weekId: releasedWeekId } = getReleasedStudentBookingWeek(bookingClock);
     const slotDurationMinutes = useMemo(() => getSlotDurationMinutes(settings), [settings]);
     const timeSlots = useMemo(() => buildTimeSlots(slotDurationMinutes), [slotDurationMinutes]);
 
-    const isSystemClosed = settings.forceCloseBookings || !isNextWeekOpen;
+    const isSystemClosed = settings.forceCloseBookings;
 
     const getMachineRealTimeStatus = (machine: Machine) => {
         const maintenanceDay = settings.maintenanceDay ?? 3;
@@ -903,21 +905,23 @@ export default function Dashboard() {
 
 
     const slotCapacity = useMemo(() => {
+        if (!scheduleLoaded) return null;
         const activeMachines = machines.filter(m => m.status === 'available');
         const slotsPerDay = timeSlots.length * activeMachines.length;
 
         const maintenanceDay = settings.maintenanceDay ?? 3;
-        const weekDates = Array.from({ length: 7 }, (_, i) => addBelarusDays(activeBookingWeekStart, i));
+        const start = parseBelarusDateTime(releasedWeekStartKey);
+        const weekDates = Array.from({ length: 7 }, (_, i) => addBelarusDays(start, i));
         const bookableDates = weekDates.filter(d => getBelarusWeekday(d) !== maintenanceDay).map(formatBelarusDate);
 
         const totalSlots = slotsPerDay * bookableDates.length;
         const bookedInTargetWeek = weekBookings.filter(
-            b => b.weekId === activeBookingWeekId && bookableDates.includes(b.date)
+            b => b.weekId === releasedWeekId && bookableDates.includes(b.date)
         ).length;
         const remainingSlots = Math.max(totalSlots - bookedInTargetWeek, 0);
 
         return { totalSlots, remainingSlots, bookableDays: bookableDates.length, slotsPerDay };
-    }, [activeBookingWeekId, activeBookingWeekStart, machines, settings.maintenanceDay, timeSlots.length, weekBookings]);
+    }, [scheduleLoaded, releasedWeekId, releasedWeekStartKey, machines, settings.maintenanceDay, timeSlots.length, weekBookings]);
 
     const handleLogout = () => {
         bookingService.logout();
@@ -1093,14 +1097,16 @@ export default function Dashboard() {
         setReloadKey((current) => current + 1);
     };
 
-    const hasBookedForActiveWeek = weekBookings.some((booking) => booking.studentId === userId && booking.weekId === activeBookingWeekId);
+    const hasBookedForReleasedWeek = scheduleLoaded && weekBookings.some((booking) => (
+        booking.studentId === userId && booking.weekId === releasedWeekId
+    ));
 
     let mainActionLabel = t.bookNow;
     let mainActionSubtitle = t.bookSubtitle;
 
     if (isSystemClosed) {
         mainActionSubtitle = t.bookingsClosed;
-    } else if (hasBookedForActiveWeek) {
+    } else if (hasBookedForReleasedWeek) {
         mainActionLabel = t.booked;
         mainActionSubtitle = t.bookedSubtitle;
     }
@@ -1639,12 +1645,12 @@ export default function Dashboard() {
                             borderRadius: '12px',
                             background: isSystemClosed
                                 ? 'var(--error)'
-                                : hasBookedForActiveWeek
+                                : hasBookedForReleasedWeek
                                     ? 'var(--resident-ready-green)'
                                     : 'var(--primary)',
                             boxShadow: isSystemClosed
                                 ? '0 0 15px rgba(239, 68, 68, 0.3)'
-                                : hasBookedForActiveWeek
+                                : hasBookedForReleasedWeek
                                     ? '0 10px 24px rgba(16, 185, 129, 0.26)'
                                     : '0 0 15px var(--primary-glow)',
                             minWidth: '118px',
@@ -1690,7 +1696,7 @@ export default function Dashboard() {
                             borderRadius: '12px',
                             color: 'var(--text-muted)'
                         }}>
-                            {formatBelarusClockLabel(new Date(), dateLocale)}
+                            {formatBelarusClockLabel(bookingClock, dateLocale)}
                         </span>
                     </h3>
                 </div>
@@ -1743,10 +1749,10 @@ export default function Dashboard() {
                                     <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '2px' }}>{t.weekSlots}</div>
                                     <div className="dashboard-status-slot-count" style={{ display: 'flex', alignItems: 'baseline', gap: '4px', justifyContent: 'flex-end' }}>
                                         <span className="dashboard-status-slot-remaining" style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-main)', lineHeight: 1 }}>
-                                            {slotCapacity.remainingSlots}
+                                            {slotCapacity?.remainingSlots ?? '—'}
                                         </span>
                                         <span className="dashboard-status-slot-total" style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
-                                            / {slotCapacity.totalSlots}
+                                            {slotCapacity && `/ ${slotCapacity.totalSlots}`}
                                         </span>
                                     </div>
                                 </div>
@@ -1759,7 +1765,7 @@ export default function Dashboard() {
                                 <div style={{
                                     height: '100%',
                                     background: 'var(--primary)',
-                                    width: `${Math.max(2, (slotCapacity.remainingSlots / Math.max(1, slotCapacity.totalSlots)) * 100)}%`,
+                                    width: slotCapacity ? `${Math.max(2, (slotCapacity.remainingSlots / Math.max(1, slotCapacity.totalSlots)) * 100)}%` : '0%',
                                     transition: 'width 1s cubic-bezier(0.4, 0, 0.2, 1)',
                                     boxShadow: '0 0 12px var(--primary-glow)'
                                 }}></div>
@@ -1830,6 +1836,8 @@ export default function Dashboard() {
                             recentBookings={recentBookings}
                             recentBookingsLoading={shouldShowRecentBookingsLoading}
                             settings={settings}
+                            now={bookingClock}
+                            releasedWeekStart={scheduleLoaded ? releasedWeekStartKey : null}
                             isRussian={isRussian}
                             onBookingCancelled={handleResidentBookingCancelled}
                         />

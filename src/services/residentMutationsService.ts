@@ -25,7 +25,6 @@ export type CancelBookingMutationResult = {
 };
 
 let firebaseMutationFallbackPromise: Promise<{
-    createBooking: (booking: Booking) => Promise<BookingMutationResult>;
     cancelBooking: (bookingId: string, studentId: string) => Promise<CancelBookingMutationResult>;
     addFeedback: (feedback: Feedback) => Promise<void>;
 }> | null = null;
@@ -67,34 +66,6 @@ const loadFirebaseMutationFallback = () => {
         import('../firebase'),
         import('firebase/firestore'),
     ]).then(([{ db }, firestore]) => ({
-        async createBooking(booking: Booking): Promise<BookingMutationResult> {
-            const slotId = `${booking.date}_${booking.machineId}_${booking.startTime.replace(':', '-')}`;
-            const slotRef = firestore.doc(db, 'bookings', slotId);
-            const limitId = `${booking.studentId}_${booking.weekId}`;
-            const limitRef = firestore.doc(db, 'bookingLimits', limitId);
-            const bookingRecord = { ...booking, id: slotId };
-
-            return firestore.runTransaction(db, async (transaction) => {
-                const slotSnapshot = await transaction.get(slotRef);
-                if (slotSnapshot.exists()) {
-                    return { success: false, error: 'Slot already booked by another student. Please try a different time.' };
-                }
-
-                const limitSnapshot = await transaction.get(limitRef);
-                if (limitSnapshot.exists()) {
-                    return { success: false, error: 'You have already booked a slot for this week.' };
-                }
-
-                transaction.set(slotRef, bookingRecord);
-                transaction.set(limitRef, {
-                    studentId: booking.studentId,
-                    weekId: booking.weekId,
-                    bookingId: slotId,
-                });
-                return { success: true, booking: bookingRecord };
-            });
-        },
-
         async cancelBooking(bookingId: string, studentId: string): Promise<CancelBookingMutationResult> {
             const bookingRef = firestore.doc(db, 'bookings', bookingId);
             const bookingSnapshot = await firestore.getDoc(bookingRef);
@@ -197,15 +168,12 @@ export const residentMutationsService = {
                 };
             }
 
-            console.warn('Resident booking function failed, falling back to Firebase transaction.', error);
-            const fallback = await loadFirebaseMutationFallback();
-            const result = normalizeBookingMutationResult(await fallback.createBooking(booking));
-
-            if (result.success) {
-                clearResidentCacheByPrefix('bookings:');
-            }
-
-            return result;
+            console.warn('Resident booking could not be confirmed.', error);
+            return {
+                success: false,
+                error: 'Unable to confirm the booking right now. Please refresh and try again.',
+                errorCode: 'system_error',
+            };
         }
     },
 

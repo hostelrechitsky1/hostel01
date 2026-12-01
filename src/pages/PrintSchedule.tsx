@@ -14,9 +14,9 @@ import {
     getBelarusWeekId,
     getBelarusWeekStart,
     getBelarusWeekday,
-    isAutoBookingWindowOpen
 } from '../utils/time';
 import { buildTimeSlots, formatSlotDurationLabel, getSlotDurationMinutes } from '../utils/slotSchedule';
+import { getReleasedStudentBookingWeek } from '../../shared/student-booking-schedule.js';
 
 export default function PrintSchedule() {
     const navigate = useNavigate();
@@ -84,9 +84,7 @@ export default function PrintSchedule() {
                 setBookings(bs);
                 setStudents(ss);
 
-                // Smart Auto-Switch based on force setting or auto schedule
-                const shouldShowNextWeek = settings.forceShowNextWeek || isAutoBookingWindowOpen(new Date(), settings);
-                setWeekOffset(shouldShowNextWeek ? 1 : 0);
+                setWeekOffset(getReleasedStudentBookingWeek().weekId === relevantWeekIds[1] ? 1 : 0);
                 if (typeof settings.maintenanceDay === 'number') {
                     setMaintenanceDay(settings.maintenanceDay);
                 }

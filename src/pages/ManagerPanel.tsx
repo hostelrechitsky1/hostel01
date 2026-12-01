@@ -673,17 +673,14 @@ export default function ManagerPanel() {
         }
     };
 
-    const handleToggleSetting = async (key: 'forceShowNextWeek' | 'forceCloseBookings') => {
-        const newValue = !settings[key];
+    const handleToggleBookingClosure = async () => {
+        const forceCloseBookings = !settings.forceCloseBookings;
+        const message = forceCloseBookings
+            ? 'Student bookings will close immediately.'
+            : 'Student bookings will follow the weekly release schedule.';
 
-        const messages: Record<'forceShowNextWeek' | 'forceCloseBookings', string> = {
-            forceShowNextWeek: newValue ? "This will OPEN booking immediately." : "Returning to automatic schedule.",
-            forceCloseBookings: newValue ? "This will CLOSE booking immediately (Kill Switch)." : "Booking will follow schedule rules."
-        };
-
-        const confirmed = await confirmDialog('Confirm Setting Update', messages[key]);
-        if (confirmed) {
-            await firestoreService.updateSettings({ [key]: newValue });
+        if (await confirmDialog('Confirm Setting Update', message)) {
+            await firestoreService.updateSettings({ forceCloseBookings });
             refreshCoreData();
         }
     };
@@ -706,7 +703,7 @@ export default function ManagerPanel() {
         toast.success(`Slot duration set to ${formatSlotDurationLabel(nextDuration)}.`);
     };
 
-    const autoWindowDisplay = getAutoOpenWindowDisplay(settings);
+    const autoWindowDisplay = getAutoOpenWindowDisplay();
 
     useEffect(() => {
         if (loading || settings.vipAutoEnabled === false || !vipRules.some((rule) => rule.isActive)) return;
@@ -781,71 +778,6 @@ export default function ManagerPanel() {
                             </select>
                             <p style={{ marginTop: '8px', fontSize: '13px', color: '#6b7280' }}>
                                 Students will see "Maintenance Day" on this day of the week.
-                            </p>
-                        </div>
-
-                        <div style={{ background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '12px' }}>
-                            <label style={{ display: 'block', marginBottom: '12px', fontWeight: '500', color: '#9ca3af' }}>Auto Booking Opening</label>
-                            <div style={{ display: 'grid', gap: '12px' }}>
-                                <div>
-                                    <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', color: '#6b7280' }}>Open Day</label>
-                                    <select
-                                        value={settings.autoOpenWeekday ?? 6}
-                                        onChange={(e) => updateSettings({ autoOpenWeekday: parseInt(e.target.value, 10) })}
-                                        style={{
-                                            width: '100%',
-                                            padding: '12px',
-                                            borderRadius: '8px',
-                                            background: '#374151',
-                                            border: '1px solid #4b5563',
-                                            color: 'white',
-                                            cursor: 'pointer'
-                                        }}
-                                    >
-                                        {WEEKDAY_LABELS.map((day, index) => (
-                                            <option key={day} value={index}>{day}</option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', color: '#6b7280' }}>Open Time (Belarus)</label>
-                                    <input
-                                        type="time"
-                                        value={settings.autoOpenTime || '16:00'}
-                                        onChange={(e) => updateSettings({ autoOpenTime: e.target.value })}
-                                        style={{
-                                            width: '100%',
-                                            padding: '12px',
-                                            borderRadius: '8px',
-                                            background: '#374151',
-                                            border: '1px solid #4b5563',
-                                            color: 'white'
-                                        }}
-                                    />
-                                </div>
-
-                                <div>
-                                    <label style={{ display: 'block', marginBottom: '6px', fontSize: '13px', color: '#6b7280' }}>Open Window (hours)</label>
-                                    <input
-                                        type="number"
-                                        min={168}
-                                        max={168}
-                                        value={Math.max(settings.autoOpenDurationHours ?? 168, 168)}
-                                        onChange={(e) => updateSettings({ autoOpenDurationHours: Math.max(parseInt(e.target.value, 10) || 168, 168) })}
-                                        style={{
-                                            width: '100%',
-                                            padding: '12px',
-                                            borderRadius: '8px',
-                                            background: '#374151',
-                                            border: '1px solid #4b5563',
-                                            color: 'white'
-                                        }}
-                                    />
-                                </div>
-                            </div>
-                            <p style={{ marginTop: '10px', fontSize: '13px', color: '#6b7280' }}>
-                                Schedule window: {autoWindowDisplay.openDay} {autoWindowDisplay.openTime} - {autoWindowDisplay.closeDay} {autoWindowDisplay.closeTime} (Belarus).
                             </p>
                         </div>
 
@@ -991,14 +923,12 @@ export default function ManagerPanel() {
                         <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
                             {settings.forceCloseBookings
                                 ? <span style={{ color: 'var(--error)' }}>CLOSED (Forced)</span>
-                                : settings.forceShowNextWeek
-                                    ? <span style={{ color: 'var(--success)' }}>OPEN (Forced)</span>
-                                    : <span>Auto: {autoWindowDisplay.openDay} {autoWindowDisplay.openTime} - {autoWindowDisplay.closeDay} {autoWindowDisplay.closeTime}</span>}
+                                : <span>Student bookings open every {autoWindowDisplay.openDay} at {autoWindowDisplay.openTime} Minsk time.</span>}
                         </div>
                     </div>
                     <div style={{ display: 'flex', gap: '8px', flexDirection: 'column' }}>
                         <button
-                            onClick={() => handleToggleSetting('forceCloseBookings')}
+                            onClick={handleToggleBookingClosure}
                             className="glass-button"
                             style={{
                                 padding: '8px 16px',
@@ -1010,13 +940,6 @@ export default function ManagerPanel() {
                             }}
                         >
                             {settings.forceCloseBookings ? 'Unlock Booking' : 'Force Close'}
-                        </button>
-                        <button
-                            onClick={() => handleToggleSetting('forceShowNextWeek')}
-                            className={settings.forceShowNextWeek ? 'primary-button' : 'glass-button'}
-                            style={{ padding: '8px 16px', borderRadius: '8px', fontSize: '12px' }}
-                        >
-                            {settings.forceShowNextWeek ? 'Disable Open' : 'Force Open'}
                         </button>
                     </div>
                 </div>

@@ -5,11 +5,11 @@ import WeeklySlots from '../WeeklySlots';
 
 const fixtures = vi.hoisted(() => ({
     settings: {
-        forceShowNextWeek: false,
+        forceShowNextWeek: true,
         forceCloseBookings: false,
         maintenanceDay: 3,
         autoOpenWeekday: 6,
-        autoOpenTime: '16:00',
+        autoOpenTime: '15:00',
         autoOpenDurationHours: 168,
         slotDurationMinutes: 90,
     },
@@ -80,16 +80,17 @@ describe('WeeklySlots after the Saturday opening', () => {
         expect(screen.getAllByRole('button', { name: /Book/ }).some((button) => !button.hasAttribute('disabled'))).toBe(true);
     });
 
-    it('updates the visible dates when the page stays open across the release time', async () => {
+    it('opens the new week at the scheduled release despite legacy early-opening settings', async () => {
         vi.setSystemTime(new Date('2026-09-26T12:59:58Z')); // Saturday 15:59:58 in Belarus
 
         await act(async () => {
             render(<MemoryRouter><WeeklySlots /></MemoryRouter>);
         });
         expect(screen.getByText('Monday, September 21 - Sunday, September 27')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Mon\s*28/ })).not.toBeInTheDocument();
 
         await act(async () => {
-            await vi.advanceTimersByTimeAsync(2200);
+            await vi.advanceTimersByTimeAsync(2000);
         });
 
         expect(screen.getByText('Saturday, September 26 - Sunday, October 4')).toBeInTheDocument();
