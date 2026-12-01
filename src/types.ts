@@ -22,6 +22,7 @@ export interface Booking {
   studentName?: string; // Snapshot for easier display/printing
   roomNumber?: string; // Snapshot
   createdAt: number;
+  vipRuleId?: string;
 }
 
 export const TIME_SLOTS = [

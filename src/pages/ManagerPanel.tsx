@@ -30,6 +30,7 @@ import { addMinutesToTimeString, getAutoOpenWindowDisplay, getBelarusNow } from 
 import { getVipRuleDate, getVipRuleProblem, getVipSlotId, getVipWeeks } from '../../shared/vip-recurring.js';
 import { syncVipRecurringBookings } from '../services/vipRecurringService';
 import { normalizeBannerSource } from '../utils/bannerImages';
+import { useBookingManager } from '../utils/useBookingManager';
 import {
     buildTimeSlots,
     formatSlotDurationLabel,
@@ -146,6 +147,13 @@ export default function ManagerPanel() {
     const autoVipInFlightRef = useRef(false);
     const navigate = useNavigate();
     const { alertDialog, confirmDialog, promptDialog, dialogNode } = useAdminDialog();
+    const bookingManager = useBookingManager();
+
+    const requireBookingManager = () => {
+        if (bookingManager.verified) return true;
+        toast.error('Verify with Google before changing bookings or booking settings.');
+        return false;
+    };
 
     useEffect(() => {
         if (!sessionStorage.getItem('manager_auth')) {
@@ -341,6 +349,7 @@ export default function ManagerPanel() {
     };
 
     const cancelBooking = async (id: string) => {
+        if (!requireBookingManager()) return;
         const confirmed = await confirmDialog('Cancel Booking?', 'Are you sure you want to cancel this booking?', {
             confirmText: 'Cancel Booking',
             cancelText: 'Keep Booking',
@@ -417,6 +426,7 @@ export default function ManagerPanel() {
     };
 
     const handleSaveVipRule = async () => {
+        if (!requireBookingManager()) return;
         setAddingVipRule(true);
 
         try {
@@ -480,12 +490,14 @@ export default function ManagerPanel() {
     };
 
     const toggleVipRule = async (rule: VipRecurringRule) => {
+        if (!requireBookingManager()) return;
         await firestoreService.toggleVipRecurringRule(rule.id, !rule.isActive);
         if (!rule.isActive) await applyVipForWeek('manual');
         await refreshCoreData();
     };
 
     const handleDeleteVipRule = async (rule: VipRecurringRule) => {
+        if (!requireBookingManager()) return;
         const confirmed = await confirmDialog('Delete VIP Rule?', 'Delete this recurring VIP booking rule?', {
             confirmText: 'Delete',
             cancelText: 'Cancel',
@@ -524,6 +536,7 @@ export default function ManagerPanel() {
     }, []);
 
     const applyVipForWeek = async (mode: 'auto' | 'manual') => {
+        if (mode === 'manual' && !requireBookingManager()) return;
         try {
             const result = await runVipSync(mode);
             if (mode === 'manual' && result) {
@@ -654,6 +667,7 @@ export default function ManagerPanel() {
     };
 
     const handleClearBookings = async () => {
+        if (!requireBookingManager()) return;
         const confirmed = await confirmDialog(
             'Delete All Bookings?',
             'This will permanently delete all bookings. This action cannot be undone.',
@@ -674,6 +688,7 @@ export default function ManagerPanel() {
     };
 
     const handleToggleBookingClosure = async () => {
+        if (!requireBookingManager()) return;
         const forceCloseBookings = !settings.forceCloseBookings;
         const message = forceCloseBookings
             ? 'Student bookings will close immediately.'
@@ -686,6 +701,7 @@ export default function ManagerPanel() {
     };
 
     const updateSettings = async (newSettings: Partial<AppSettings>) => {
+        if (!requireBookingManager()) return;
         try {
             await firestoreService.updateSettings(newSettings);
             // Optimistic update
@@ -706,12 +722,12 @@ export default function ManagerPanel() {
     const autoWindowDisplay = getAutoOpenWindowDisplay();
 
     useEffect(() => {
-        if (loading || settings.vipAutoEnabled === false || !vipRules.some((rule) => rule.isActive)) return;
+        if (!bookingManager.verified || loading || settings.vipAutoEnabled === false || !vipRules.some((rule) => rule.isActive)) return;
         const sync = () => { void runVipSync('auto').catch((error) => console.error('Automatic VIP sync failed', error)); };
         sync();
         const interval = window.setInterval(sync, 60_000);
         return () => window.clearInterval(interval);
-    }, [loading, settings.vipAutoEnabled, settings.maintenanceDay, slotDurationMinutes, vipRules, machines, runVipSync]);
+    }, [bookingManager.verified, loading, settings.vipAutoEnabled, settings.maintenanceDay, slotDurationMinutes, vipRules, machines, runVipSync]);
 
     const vipWeeks = getVipWeeks();
     const vipLocalNow = getBelarusNow().toISOString().slice(0, 16);
@@ -725,6 +741,13 @@ export default function ManagerPanel() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', gap: '12px', flexWrap: 'wrap' }}>
                 <h2>Manager Panel</h2>
                 <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                    <button
+                        className="glass-button"
+                        disabled={bookingManager.pending}
+                        onClick={bookingManager.verified ? bookingManager.endVerification : bookingManager.verify}
+                    >
+                        {bookingManager.verified ? 'End booking verification' : 'Verify with Google for booking changes'}
+                    </button>
                     <button
                         onClick={verifyManagerBeforePrintingCodes}
                         className="glass-button"

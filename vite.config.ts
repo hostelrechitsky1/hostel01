@@ -13,6 +13,10 @@ export default defineConfig({
             return undefined
           }
 
+          if (id.includes('/node_modules/@firebase/auth/') || id.includes('/node_modules/firebase/auth/')) {
+            return 'manager-auth-vendor'
+          }
+
           if (id.includes('firebase')) {
             return 'firebase-vendor'
           }

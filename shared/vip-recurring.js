@@ -75,7 +75,7 @@ export const reconcileVipBookings = async ({ now = new Date(), settings, rules, 
         studentName: student.name, roomNumber: student.roomNumber, date,
         startTime: rule.startTime,
         endTime: `${String(Math.floor(endMinutes / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}`,
-        weekId: week.weekId, createdAt: now.getTime(),
+        weekId: week.weekId, createdAt: now.getTime(), vipRuleId: rule.id,
       }
       const previous = workingBookings.filter((existing) => (
         existing.id === booking.id || (existing.studentId === student.id && existing.weekId === week.weekId)

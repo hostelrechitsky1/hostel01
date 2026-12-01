@@ -89,8 +89,10 @@ const loadFirebaseMutationFallback = () => {
             }
 
             const limitId = `${booking.studentId}_${booking.weekId}`;
-            await firestore.deleteDoc(firestore.doc(db, 'bookingLimits', limitId));
-            await firestore.deleteDoc(bookingRef);
+            const batch = firestore.writeBatch(db);
+            batch.delete(firestore.doc(db, 'bookingLimits', limitId));
+            batch.delete(bookingRef);
+            await batch.commit();
             return { success: true, bookingId };
         },
 
