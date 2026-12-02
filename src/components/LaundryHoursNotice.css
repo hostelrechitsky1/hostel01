@@ -1,0 +1,171 @@
+.laundry-hours-notice {
+    box-sizing: border-box;
+    width: min(100% - 32px, 456px);
+    max-height: calc(100vh - 30px);
+    max-height: calc(100dvh - 30px);
+    overflow: hidden;
+    margin: auto;
+    padding: 27px;
+    border: 1px solid #484d76;
+    border-radius: 24px;
+    color: #f6f6ff;
+    background: radial-gradient(ellipse at 8% 0%, #29264f, transparent 59%), #191e38;
+    box-shadow: 0 20px 60px #050719b0, 0 1px 0 #8e80e045 inset;
+}
+
+.laundry-hours-notice[open] {
+    display: flex;
+    flex-direction: column;
+    animation: laundry-notice-in .22s ease-out;
+}
+
+.laundry-hours-notice::backdrop {
+    background: #060819ae;
+    backdrop-filter: blur(5px);
+}
+
+body:has(.laundry-hours-notice[open]) { overflow: hidden; }
+
+.laundry-hours-notice__content {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.laundry-hours-notice__icon {
+    box-sizing: border-box;
+    position: relative;
+    display: block;
+    width: 45px;
+    height: 45px;
+    margin-bottom: 16px;
+    border: 1px solid #645b9b;
+    border-radius: 13px;
+    background: #8b7bf626;
+}
+
+.laundry-hours-notice__icon::before {
+    content: '';
+    position: absolute;
+    top: 10px;
+    left: 14px;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    box-shadow: -4px 5px 0 0 #c5b8ff;
+    transform: rotate(-14deg);
+}
+
+.laundry-hours-notice__icon::after {
+    content: '';
+    position: absolute;
+    top: 11px;
+    right: 10px;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #e6ddff;
+    box-shadow: 4px 5px 0 #a99aee;
+}
+
+.laundry-hours-notice h2 {
+    margin: 0;
+    font-size: clamp(23px, 6vw, 30px);
+    letter-spacing: -.035em;
+    line-height: 1.15;
+    outline: none;
+}
+
+.laundry-hours-notice__intro {
+    margin: 8px 0 18px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #c3c8e6;
+}
+
+.laundry-hours-notice__hours {
+    margin: 0;
+    border: 1px solid #3b4269;
+    border-radius: 13px;
+    background: #0e13275c;
+    overflow: hidden;
+}
+
+.laundry-hours-notice__hours div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 11px 13px;
+}
+
+.laundry-hours-notice__hours div + div { border-top: 1px solid #3b4269; }
+.laundry-hours-notice__hours dt { color: #d0d5ef; font-size: 13px; }
+
+.laundry-hours-notice__hours dd {
+    margin: 0;
+    font-weight: 700;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.laundry-hours-notice__availability {
+    margin: 17px 0 13px;
+    padding: 13px;
+    border: 1px solid #4f475d;
+    border-radius: 13px;
+    background: #eab26b0a;
+}
+
+.laundry-hours-notice__availability strong {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    color: #f5d7aa;
+    font-size: 14px;
+}
+
+.laundry-hours-notice__availability strong::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #f1ba78;
+    flex: 0 0 7px;
+}
+
+.laundry-hours-notice__availability p,
+.laundry-hours-notice__thanks {
+    color: #d5d9f0;
+    font-size: 14px;
+    line-height: 1.48;
+}
+
+.laundry-hours-notice__availability p { margin: 6px 0 0; }
+.laundry-hours-notice__thanks { margin: 0; }
+
+.laundry-hours-notice__dismiss {
+    flex-shrink: 0;
+    width: 100%;
+    min-height: 45px;
+    margin-top: 18px;
+    border: 1px solid #a096fc;
+    border-radius: 11px;
+    background: #6956df;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.laundry-hours-notice__dismiss:hover { background: #6e5de2; }
+.laundry-hours-notice__dismiss:focus-visible { outline: 2px solid #c8bfff; outline-offset: 3px; }
+
+@keyframes laundry-notice-in {
+    from { opacity: 0; transform: translateY(8px) scale(.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 390px) { .laundry-hours-notice { padding: 20px; } }
+@media (prefers-reduced-motion: reduce) { .laundry-hours-notice[open] { animation: none; } }

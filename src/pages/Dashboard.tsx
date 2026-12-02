@@ -23,7 +23,9 @@ import { getResidentPortalDateLocale, getResidentPortalLanguage, setResidentPort
 import { getMachineOperatingState } from '../utils/machineStatus';
 import { getDailyTimeSlots, getSlotDurationMinutes, SLOT_MAINTENANCE_START_TIME } from '../utils/slotSchedule';
 import DashboardEmailReminders from '../components/DashboardEmailReminders';
+import LaundryHoursNotice from '../components/LaundryHoursNotice';
 
+const LAUNDRY_HOURS_NOTICE_END = Date.parse('2026-12-09T17:05:00+03:00');
 const RECENT_BOOKINGS_LIMIT = 12;
 const RESIDENT_FORCE_TOP_AFTER_LOGIN_KEY = 'resident_force_top_after_login';
 const WEEKLY_SLOTS_TOUR_STORAGE_KEY_PREFIX = 'hostel_weekly_slots_tour_seen_v1:';
@@ -494,7 +496,7 @@ export default function Dashboard() {
             if (!weeklySlotsButton) return;
 
             void import('shepherd.js').then(({ default: Shepherd }) => {
-                if (isDisposed) return;
+                if (isDisposed || document.querySelector('.laundry-hours-notice[open]')) return;
                 if (readBrowserStorage('local', storageKey) === '1') return;
 
                 const tour = new Shepherd.Tour({
@@ -879,6 +881,10 @@ export default function Dashboard() {
     const { start: releasedWeekStartKey, weekId: releasedWeekId } = getReleasedStudentBookingWeek(bookingClock);
     const slotDurationMinutes = useMemo(() => getSlotDurationMinutes(settings), [settings]);
     const maintenanceDay = settings.maintenanceDay ?? 3;
+    const availableMachines = machines.filter(machine => machine.status === 'available');
+    const showLaundryHoursNotice = scheduleLoaded && maintenanceDay === 3 && slotDurationMinutes === 60
+        && availableMachines.length === 1 && availableMachines[0].id === '3'
+        && bookingClock.getTime() < LAUNDRY_HOURS_NOTICE_END;
 
     const isSystemClosed = settings.forceCloseBookings;
 
@@ -1192,6 +1198,7 @@ export default function Dashboard() {
 
     return (
         <div className="container">
+            {showLaundryHoursNotice && <LaundryHoursNotice key={user.id} residentId={user.id} isRussian={isRussian} />}
             {/* Top Alert Banner */}
             {settings.topAlert?.isActive && settings.topAlert.message && (
                 <div
