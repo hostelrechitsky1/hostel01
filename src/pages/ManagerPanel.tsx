@@ -32,13 +32,15 @@ import { syncVipRecurringBookings } from '../services/vipRecurringService';
 import { normalizeBannerSource } from '../utils/bannerImages';
 import { useBookingManager } from '../utils/useBookingManager';
 import {
-    buildTimeSlots,
+    getDailyTimeSlots,
     formatSlotDurationLabel,
     getSlotDurationMinutes,
     MAX_SLOT_DURATION_MINUTES,
     MIN_SLOT_DURATION_MINUTES,
     normalizeSlotDurationMinutes,
-    SLOT_DURATION_PRESETS
+    SLOT_DURATION_PRESETS,
+    SLOT_DAY_END_TIME,
+    SLOT_MAINTENANCE_START_TIME,
 } from '../utils/slotSchedule';
 
 const BOOKING_ITEMS_PER_PAGE = 12;
@@ -243,12 +245,12 @@ export default function ManagerPanel() {
     }, [machines]);
 
     const slotDurationMinutes = useMemo(() => getSlotDurationMinutes(settings), [settings]);
-    const availableTimeSlots = useMemo(() => buildTimeSlots(slotDurationMinutes), [slotDurationMinutes]);
+    const availableTimeSlots = useMemo(() => getDailyTimeSlots(vipForm.weekday, settings), [vipForm.weekday, settings]);
     const slotDurationLabel = useMemo(() => formatSlotDurationLabel(slotDurationMinutes), [slotDurationMinutes]);
     const preferredVipStartTime = useMemo(() => (
         availableTimeSlots.includes(DEFAULT_VIP_FORM.startTime)
             ? DEFAULT_VIP_FORM.startTime
-            : availableTimeSlots[Math.max(0, Math.floor(availableTimeSlots.length / 2))] ?? DEFAULT_VIP_FORM.startTime
+            : availableTimeSlots[Math.floor(availableTimeSlots.length / 2)] ?? ''
     ), [availableTimeSlots]);
 
     const filteredBookings = useMemo(() => {
@@ -311,7 +313,7 @@ export default function ManagerPanel() {
     }, [slotDurationMinutes]);
 
     useEffect(() => {
-        if (availableTimeSlots.includes(vipForm.startTime)) return;
+        if (availableTimeSlots.includes(vipForm.startTime) || vipForm.startTime === preferredVipStartTime) return;
 
         setVipForm((currentForm) => ({
             ...currentForm,
@@ -407,10 +409,7 @@ export default function ManagerPanel() {
     };
 
     const resetVipForm = () => {
-        setVipForm({
-            ...DEFAULT_VIP_FORM,
-            startTime: preferredVipStartTime
-        });
+        setVipForm(DEFAULT_VIP_FORM);
         setEditingVipRuleId(null);
     };
 
@@ -781,7 +780,7 @@ export default function ManagerPanel() {
                     <div style={{ display: 'grid', gap: '24px' }}>
                         {/* Maintenance Schedule */}
                         <div style={{ background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '12px' }}>
-                            <label style={{ display: 'block', marginBottom: '8px', fontWeight: '500', color: '#9ca3af' }}>Maintenance Day</label>
+                            <label style={{ display: 'block', marginBottom: '8px', fontWeight: '500', color: '#9ca3af' }}>Maintenance until {SLOT_MAINTENANCE_START_TIME}</label>
                             <select
                                 value={settings.maintenanceDay ?? 3} // Default Wed
                                 onChange={(e) => updateSettings({ maintenanceDay: parseInt(e.target.value) })}
@@ -800,7 +799,7 @@ export default function ManagerPanel() {
                                 ))}
                             </select>
                             <p style={{ marginTop: '8px', fontSize: '13px', color: '#6b7280' }}>
-                                Students will see "Maintenance Day" on this day of the week.
+                                Slots on the selected day run from {SLOT_MAINTENANCE_START_TIME} to {SLOT_DAY_END_TIME}. Laundry closes at {SLOT_DAY_END_TIME} every day.
                             </p>
                         </div>
 
@@ -1101,6 +1100,7 @@ export default function ManagerPanel() {
                             className="glass-button"
                             style={{ padding: '10px', borderRadius: '8px' }}
                         >
+                            {availableTimeSlots.length === 0 && <option value="">No full slots fit this day</option>}
                             {availableTimeSlots.map((slot) => (
                                 <option key={slot} value={slot}>{slot}</option>
                             ))}

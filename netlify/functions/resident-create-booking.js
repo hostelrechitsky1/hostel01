@@ -6,6 +6,7 @@ import {
   jsonResponse,
 } from './_resident-firestore.js'
 import { getReleasedStudentBookingWeek } from '../../shared/student-booking-schedule.js'
+import { getDailySlotEndTime } from '../../shared/daily-slot-schedule.js'
 
 const BOOKINGS_COL = 'bookings'
 const BOOKING_LIMITS_COL = 'bookingLimits'
@@ -78,14 +79,20 @@ export const handler = async (event) => {
     return jsonResponse(409, { success: false, error: 'This slot has already started.' }, NO_CACHE)
   }
 
+  let endTime
   try {
-    const settings = await getFirestoreDocument('settings', 'config', ['forceCloseBookings'])
-    if (settings && decodeFirestoreDocument(settings, false).forceCloseBookings === true) {
+    const config = await getFirestoreDocument('settings', 'config', ['forceCloseBookings', 'maintenanceDay', 'slotDurationMinutes'])
+    const settings = config ? decodeFirestoreDocument(config, false) : {}
+    if (settings.forceCloseBookings === true) {
       return jsonResponse(403, { success: false, error: 'Bookings are currently closed.' }, NO_CACHE)
     }
+    endTime = getDailySlotEndTime(localSlotDate.getUTCDay(), booking.startTime, settings)
   } catch (error) {
-    console.error('Unable to check whether bookings are closed', error)
+    console.error('Unable to check the booking schedule', error)
     return jsonResponse(503, { success: false, error: 'Unable to confirm the booking right now. Please try again.' }, NO_CACHE)
+  }
+  if (!endTime) {
+    return jsonResponse(409, { success: false, error: 'This time is outside the booking schedule. Refresh to see available slots.' }, NO_CACHE)
   }
 
   const slotId = `${booking.date}_${booking.machineId}_${booking.startTime.replace(':', '-')}`
@@ -98,7 +105,7 @@ export const handler = async (event) => {
     roomNumber: booking.roomNumber,
     date: booking.date,
     startTime: booking.startTime,
-    endTime: booking.endTime,
+    endTime,
     weekId: releasedWeek.weekId,
     createdAt: receivedAt.getTime(),
   }

@@ -34,7 +34,7 @@ import { ActionSpinner } from '../components/ActionSpinner';
 import { finishResidentPerfSpan } from '../utils/performance';
 import { notifyError, notifyInfo } from '../utils/notify';
 import { getBookNowFailureMessage, isBookingAvailabilityConflict } from '../utils/bookingMutations';
-import { buildTimeSlots, getSlotDurationMinutes } from '../utils/slotSchedule';
+import { getDailyTimeSlots, getSlotDurationMinutes, SLOT_DAY_END_TIME, SLOT_MAINTENANCE_START_TIME } from '../utils/slotSchedule';
 
 let confettiPromise: Promise<typeof import('react-confetti')> | null = null;
 
@@ -383,7 +383,8 @@ export default function BookingFlow() {
     const { start: activeBookingWeekStartKey } = getReleasedStudentBookingWeek(bookingClock);
     const activeBookingWeekStart = useMemo(() => parseBelarusDateTime(activeBookingWeekStartKey), [activeBookingWeekStartKey]);
     const slotDurationMinutes = useMemo(() => getSlotDurationMinutes(settings), [settings]);
-    const timeSlots = useMemo(() => buildTimeSlots(slotDurationMinutes), [slotDurationMinutes]);
+    const selectedWeekday = getBelarusWeekday(selectedDate);
+    const timeSlots = useMemo(() => getDailyTimeSlots(selectedWeekday, settings), [selectedWeekday, settings]);
 
     const activeMachines = useMemo(() => machines.filter(m => m.status === 'available'), [machines]);
 
@@ -440,28 +441,28 @@ export default function BookingFlow() {
 
     const availability = useMemo(() => {
         const dateBookings = bookings.filter(b => b.date === selectedDateKey);
-        const now = getBelarusNow();
-        const isToday = isSameBelarusDay(selectedDate, getBelarusDate());
+        const now = getBelarusNow(bookingClock);
+        const isToday = isSameBelarusDay(selectedDate, getBelarusDate(bookingClock));
         const currentHour = now.getUTCHours();
         const currentMinute = now.getUTCMinutes();
 
         return timeSlots.map(time => {
             const bookedMachineIds = dateBookings
-                .filter(b => b.startTime === time)
+                .filter(b => b.startTime === time && activeMachines.some(machine => machine.id === b.machineId))
                 .map(b => b.machineId);
 
             let isPassed = false;
             // Simple Logic check
             if (isToday) {
                 const [slotHour, slotMinute] = time.split(':').map(Number);
-                if (slotHour < currentHour || (slotHour === currentHour && slotMinute < currentMinute)) {
+                if (slotHour < currentHour || (slotHour === currentHour && slotMinute <= currentMinute)) {
                     isPassed = true;
                 }
             }
             const isFull = bookedMachineIds.length >= activeMachines.length;
             return { time, bookedMachineIds, isFull, isPassed };
         });
-    }, [activeMachines, bookings, selectedDate, selectedDateKey, timeSlots]);
+    }, [activeMachines, bookingClock, bookings, selectedDate, selectedDateKey, timeSlots]);
 
 
     const totalSlotsPerTime = activeMachines.length;
@@ -493,12 +494,17 @@ export default function BookingFlow() {
         setSubmitting(true);
 
         const startTime = selectedSlot;
+        if (!timeSlots.includes(startTime)) {
+            notifyError('This slot is no longer in the booking schedule. Please choose another time.');
+            setSubmitting(false);
+            return;
+        }
 
         // Stale Tab Validation: Prevent booking past slots if UI was left open
         if (isSameBelarusDay(selectedDate, getBelarusDate())) {
             const now = getBelarusNow();
             const [h, m] = startTime.split(':').map(Number);
-            if (h < now.getUTCHours() || (h === now.getUTCHours() && m < now.getUTCMinutes())) {
+            if (h < now.getUTCHours() || (h === now.getUTCHours() && m <= now.getUTCMinutes())) {
                 notifyError('This slot has already passed. Please refresh.');
                 setSubmitting(false);
                 return;
@@ -580,8 +586,7 @@ export default function BookingFlow() {
     };
 
     const maintenanceDay = typeof settings.maintenanceDay === 'number' ? settings.maintenanceDay : 3;
-    const isMaintenanceDay = getBelarusWeekday(selectedDate) === maintenanceDay;
-    const maintenanceDayName = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][maintenanceDay];
+    const isMaintenanceDay = selectedWeekday === maintenanceDay;
     const retryBookingData = () => {
         requestLiveSync('retry');
         if (hasBookingSnapshot) {
@@ -896,7 +901,7 @@ export default function BookingFlow() {
                                 }}
                             >
                                 <div style={{ fontSize: '12px', marginBottom: '4px', color: isDateMaintenance ? '#ef4444' : 'inherit' }}>
-                                    {isDateMaintenance ? 'Maint' : formatBelarusWeekdayLabel(date).slice(0, 3)}
+                                    {formatBelarusWeekdayLabel(date).slice(0, 3)}
                                 </div>
                                 <div style={{ fontSize: '20px', fontWeight: 700 }}>{formatBelarusMonthDayLabel(date).split(' ')[1]}</div>
                             </button>
@@ -905,7 +910,13 @@ export default function BookingFlow() {
                 </div>
             )}
 
-            {!isMaintenanceDay && (
+            {isMaintenanceDay && (
+                <p className="glass-panel" style={{ padding: '14px 16px', marginTop: 0, color: 'var(--text-muted)' }}>
+                    Evening hours after maintenance · {SLOT_MAINTENANCE_START_TIME}–{SLOT_DAY_END_TIME} Minsk time
+                </p>
+            )}
+
+            {timeSlots.length > 0 && (
                 <div className="glass-panel" style={{
                     marginBottom: '20px',
                     padding: '20px',
@@ -971,13 +982,13 @@ export default function BookingFlow() {
                 </div>
             )}
 
-            {isMaintenanceDay ? (
+            {timeSlots.length === 0 ? (
                 <div className="glass-panel" style={{ padding: '40px', textAlign: 'center', borderRadius: '24px' }}>
                     <div style={{ background: 'rgba(239, 68, 68, 0.2)', width: '60px', height: '60px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
                         <AlertCircle size={32} color="#ef4444" />
                     </div>
-                    <h3>Maintenance Day</h3>
-                    <p style={{ color: 'var(--text-muted)' }}>Washing machines are closed for service on {maintenanceDayName}s.</p>
+                    <h3>No slots available</h3>
+                    <p style={{ color: 'var(--text-muted)' }}>The current slot duration does not fit this day’s hours.</p>
                 </div>
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

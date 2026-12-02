@@ -1,5 +1,5 @@
 import type { Booking, Machine } from '../types';
-import { buildTimeSlots, getBookingEndTime, normalizeSlotDurationMinutes } from './slotSchedule';
+import { getBookingEndTime, getSlotDayStartTime, normalizeSlotDurationMinutes, SLOT_DAY_END_TIME } from './slotSchedule';
 import { formatBelarusDate, getBelarusDate, getBelarusNow, getBelarusWeekday, getTimeStringMinutes } from './time';
 
 export type MachineOperatingState = 'available' | 'occupied' | 'maintenance' | 'closed';
@@ -9,7 +9,6 @@ interface MachineOperatingStatusInput {
     bookings: Booking[];
     maintenanceDay: number;
     slotDurationMinutes?: number;
-    timeSlots?: readonly string[];
     now?: Date;
 }
 
@@ -18,17 +17,13 @@ export const getMachineOperatingState = ({
     bookings,
     maintenanceDay,
     slotDurationMinutes,
-    timeSlots,
     now = new Date(),
 }: MachineOperatingStatusInput): MachineOperatingState => {
     const durationMinutes = normalizeSlotDurationMinutes(slotDurationMinutes);
-    const activeTimeSlots = timeSlots && timeSlots.length > 0
-        ? timeSlots
-        : buildTimeSlots(durationMinutes);
     const belarusDate = getBelarusDate(now);
     const currentBWeekday = getBelarusWeekday(belarusDate);
 
-    if (currentBWeekday === maintenanceDay || machine.status === 'maintenance') {
+    if (machine.status === 'maintenance') {
         return 'maintenance';
     }
 
@@ -47,12 +42,12 @@ export const getMachineOperatingState = ({
         return 'occupied';
     }
 
-    const firstSlotStartMinutes = getTimeStringMinutes(activeTimeSlots[0]);
-    const lastSlotStartMinutes = getTimeStringMinutes(activeTimeSlots[activeTimeSlots.length - 1]);
+    const opensAt = getTimeStringMinutes(getSlotDayStartTime(currentBWeekday, maintenanceDay));
+    const closesAt = getTimeStringMinutes(SLOT_DAY_END_TIME);
 
-    if (nowMinutes < firstSlotStartMinutes || nowMinutes >= lastSlotStartMinutes) {
-        return 'closed';
+    if (nowMinutes < opensAt) {
+        return currentBWeekday === maintenanceDay ? 'maintenance' : 'closed';
     }
 
-    return 'available';
+    return nowMinutes >= closesAt ? 'closed' : 'available';
 };

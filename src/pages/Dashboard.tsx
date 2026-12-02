@@ -21,7 +21,7 @@ import { finishResidentPerfSpan, startResidentPerfSpan } from '../utils/performa
 import { getResidentFirstNameForLanguage, getResidentInitialsForLanguage, getResidentShortNameForLanguage } from '../utils/residentNames';
 import { getResidentPortalDateLocale, getResidentPortalLanguage, setResidentPortalLanguage, type ResidentPortalLanguage } from '../utils/residentPortalLanguage';
 import { getMachineOperatingState } from '../utils/machineStatus';
-import { buildTimeSlots, getSlotDurationMinutes } from '../utils/slotSchedule';
+import { getDailyTimeSlots, getSlotDurationMinutes, SLOT_MAINTENANCE_START_TIME } from '../utils/slotSchedule';
 import DashboardEmailReminders from '../components/DashboardEmailReminders';
 
 const RECENT_BOOKINGS_LIMIT = 12;
@@ -150,7 +150,7 @@ export default function Dashboard() {
             weekSlots: 'Слоты недели',
             readyToUse: 'Готово к использованию',
             inUse: 'Занято',
-            maintenanceDay: 'День обслуживания',
+            maintenanceDay: `Обслуживание до ${SLOT_MAINTENANCE_START_TIME}`,
             underMaintenance: 'На обслуживании',
             closedForToday: 'Закрыто на сегодня',
             ready: 'Готово',
@@ -215,7 +215,7 @@ export default function Dashboard() {
             weekSlots: 'Week Slots',
             readyToUse: 'Ready to use',
             inUse: 'In Use',
-            maintenanceDay: 'Maintenance Day',
+            maintenanceDay: `Maintenance until ${SLOT_MAINTENANCE_START_TIME}`,
             underMaintenance: 'Under Maintenance',
             closedForToday: 'Closed for today',
             ready: 'Ready',
@@ -878,22 +878,21 @@ export default function Dashboard() {
 
     const { start: releasedWeekStartKey, weekId: releasedWeekId } = getReleasedStudentBookingWeek(bookingClock);
     const slotDurationMinutes = useMemo(() => getSlotDurationMinutes(settings), [settings]);
-    const timeSlots = useMemo(() => buildTimeSlots(slotDurationMinutes), [slotDurationMinutes]);
+    const maintenanceDay = settings.maintenanceDay ?? 3;
 
     const isSystemClosed = settings.forceCloseBookings;
 
     const getMachineRealTimeStatus = (machine: Machine) => {
-        const maintenanceDay = settings.maintenanceDay ?? 3;
         const state = getMachineOperatingState({
             machine,
             bookings: weekBookings,
             maintenanceDay,
             slotDurationMinutes,
-            timeSlots,
+            now: bookingClock,
         });
 
         if (state === 'maintenance') {
-            const isMaintenanceDay = getBelarusWeekday(getBelarusDate()) === maintenanceDay;
+            const isMaintenanceDay = machine.status !== 'maintenance' && getBelarusWeekday(getBelarusDate(bookingClock)) === maintenanceDay;
             return { state, label: isMaintenanceDay ? t.maintenanceDay : t.underMaintenance, color: '#ef4444' };
         }
 
@@ -906,22 +905,21 @@ export default function Dashboard() {
 
     const slotCapacity = useMemo(() => {
         if (!scheduleLoaded) return null;
-        const activeMachines = machines.filter(m => m.status === 'available');
-        const slotsPerDay = timeSlots.length * activeMachines.length;
-
-        const maintenanceDay = settings.maintenanceDay ?? 3;
+        const activeMachineIds = new Set(machines.filter(m => m.status === 'available').map(m => m.id));
         const start = parseBelarusDateTime(releasedWeekStartKey);
         const weekDates = Array.from({ length: 7 }, (_, i) => addBelarusDays(start, i));
-        const bookableDates = weekDates.filter(d => getBelarusWeekday(d) !== maintenanceDay).map(formatBelarusDate);
-
-        const totalSlots = slotsPerDay * bookableDates.length;
+        const schedule = new Map(weekDates.map(date => [
+            formatBelarusDate(date),
+            getDailyTimeSlots(getBelarusWeekday(date), { maintenanceDay, slotDurationMinutes }),
+        ]));
+        const totalSlots = [...schedule.values()].reduce((total, slots) => total + slots.length * activeMachineIds.size, 0);
         const bookedInTargetWeek = weekBookings.filter(
-            b => b.weekId === releasedWeekId && bookableDates.includes(b.date)
+            b => b.weekId === releasedWeekId && activeMachineIds.has(b.machineId) && schedule.get(b.date)?.includes(b.startTime)
         ).length;
         const remainingSlots = Math.max(totalSlots - bookedInTargetWeek, 0);
 
-        return { totalSlots, remainingSlots, bookableDays: bookableDates.length, slotsPerDay };
-    }, [scheduleLoaded, releasedWeekId, releasedWeekStartKey, machines, settings.maintenanceDay, timeSlots.length, weekBookings]);
+        return { totalSlots, remainingSlots };
+    }, [scheduleLoaded, releasedWeekId, releasedWeekStartKey, machines, maintenanceDay, slotDurationMinutes, weekBookings]);
 
     const handleLogout = () => {
         bookingService.logout();

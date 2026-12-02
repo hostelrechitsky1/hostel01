@@ -17,13 +17,21 @@ const createBooking = (overrides: Partial<Booking>): Booking => ({
 });
 
 describe('getMachineOperatingState', () => {
-    it('marks a machine closed after the last bookable slot start in Belarus time', () => {
+    it('marks a machine closed at 23:00 in Belarus time', () => {
         expect(getMachineOperatingState({
             machine,
             bookings: [],
             maintenanceDay: 3,
-            now: new Date('2026-05-05T20:45:00.000Z'), // 23:45 Belarus time
+            now: new Date('2026-05-05T20:00:00.000Z'),
         })).toBe('closed');
+    });
+
+    it('ends Wednesday maintenance at 20:00 and keeps the machine available until close', () => {
+        const input = { machine, bookings: [], maintenanceDay: 3, slotDurationMinutes: 60 };
+        expect(getMachineOperatingState({ ...input, now: new Date('2026-05-06T16:59:00Z') })).toBe('maintenance');
+        expect(getMachineOperatingState({ ...input, now: new Date('2026-05-06T17:00:00Z') })).toBe('available');
+        expect(getMachineOperatingState({ ...input, now: new Date('2026-05-06T19:59:00Z') })).toBe('available');
+        expect(getMachineOperatingState({ ...input, now: new Date('2026-05-06T20:00:00Z') })).toBe('closed');
     });
 
     it('keeps a 21:00 booking occupied until the wash finishes', () => {

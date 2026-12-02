@@ -54,6 +54,21 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/settings/config).data;
     }
 
+    function followsDailySchedule(booking, day) {
+      let config = settings();
+      let maintenanceDay = int(config.get('maintenanceDay', 3));
+      let opening = day.dayOfWeek() % 7 == maintenanceDay ? 1200 : 540;
+      let rounded = int((float(config.get('slotDurationMinutes', 90)) + 2.5) / 5) * 5;
+      let slotLength = rounded < 30 ? 30 : rounded > 240 ? 240 : rounded;
+      let start = timeOn(day, booking.startTime);
+      let elapsed = (start - day).seconds() / 60 - opening;
+      let end = start + duration.value(slotLength, 'm');
+      return elapsed >= 0 && elapsed % slotLength == 0
+        && end <= day + duration.value(23, 'h')
+        && booking.endTime.matches('([01][0-9]|2[0-3]):[0-5][0-9]')
+        && timeOn(day, booking.endTime) == end;
+    }
+
     function validBooking(booking, id, day) {
       return booking.id == id
         && booking.machineId is string && booking.machineId.matches('[^/]{1,200}')
@@ -85,6 +100,7 @@ service cloud.firestore {
       let day = dayFrom(booking.date);
       let released = releasedWeekStart();
       return validBooking(booking, id, day) && timeOn(day, booking.startTime) > minskNow()
+        && followsDailySchedule(booking, day)
         && hasMatchingLimit(booking)
         && (booking.keys().hasAny(['vipRuleId'])
           ? isApprovedVip(booking, day)

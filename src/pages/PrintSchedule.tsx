@@ -15,7 +15,7 @@ import {
     getBelarusWeekStart,
     getBelarusWeekday,
 } from '../utils/time';
-import { buildTimeSlots, formatSlotDurationLabel, getSlotDurationMinutes } from '../utils/slotSchedule';
+import { formatSlotDurationLabel, getDailyTimeSlots, getSlotDurationMinutes, SLOT_MAINTENANCE_START_TIME } from '../utils/slotSchedule';
 import { getReleasedStudentBookingWeek } from '../../shared/student-booking-schedule.js';
 
 export default function PrintSchedule() {
@@ -34,7 +34,7 @@ export default function PrintSchedule() {
         tip: 'Совет: Если в предпросмотре печати ориентация портретная, переключите на альбомную в настройках печати.',
         currentWeek: 'Текущая неделя',
         nextWeek: 'Следующая неделя',
-        maintenance: 'Обслуживание:',
+        maintenance: `Обслуживание до ${SLOT_MAINTENANCE_START_TIME}`,
         printNow: 'Печатать',
         time: 'Время'
     } : {
@@ -45,7 +45,7 @@ export default function PrintSchedule() {
         tip: 'Tip: If the print preview is portrait, switch Orientation to Landscape in your print options.',
         currentWeek: 'Current Week',
         nextWeek: 'Next Week',
-        maintenance: 'Maintenance:',
+        maintenance: `Maintenance until ${SLOT_MAINTENANCE_START_TIME}`,
         printNow: 'Print Now',
         time: 'Time'
     };
@@ -108,7 +108,15 @@ export default function PrintSchedule() {
     const weekDays = useMemo(() => {
         return Array.from({ length: 7 }, (_, i) => addBelarusDays(weekStart, i));
     }, [weekStart]);
-    const timeSlots = useMemo(() => buildTimeSlots(slotDurationMinutes), [slotDurationMinutes]);
+    const slotsByWeekday = useMemo(() => (
+        Array.from({ length: 7 }, (_, weekday) => getDailyTimeSlots(weekday, { maintenanceDay, slotDurationMinutes }))
+    ), [maintenanceDay, slotDurationMinutes]);
+    const weekStartKey = formatBelarusDate(weekStart);
+    const weekEndKey = formatBelarusDate(weekEnd);
+    const timeSlots = useMemo(() => [...new Set([
+        ...slotsByWeekday.flat(),
+        ...bookings.filter(booking => booking.date >= weekStartKey && booking.date <= weekEndKey).map(booking => booking.startTime),
+    ])].sort(), [bookings, slotsByWeekday, weekStartKey, weekEndKey]);
     const slotDurationLabel = useMemo(() => formatSlotDurationLabel(slotDurationMinutes), [slotDurationMinutes]);
     const scheduleCellStyle = useMemo(() => ({
         ...cellStyle,
@@ -279,12 +287,10 @@ export default function PrintSchedule() {
                                                     );
                                                 }
 
-                                                const isMaintenanceDay = getBelarusWeekday(day) === maintenanceDay;
-
-                                                if (isMaintenanceDay) {
+                                                if (!slotsByWeekday[getBelarusWeekday(day)].includes(time)) {
                                                     return (
                                                         <td key={day.toString()} style={{ ...scheduleCellStyle, background: '#eee', color: '#999', textAlign: 'center' }}>
-                                                            <div style={{ transform: 'rotate(-45deg)', fontSize: '10px', letterSpacing: '1px' }}>MAINTENANCE</div>
+                                                            {'—'}
                                                         </td>
                                                     );
                                                 }

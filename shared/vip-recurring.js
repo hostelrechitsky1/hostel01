@@ -1,3 +1,5 @@
+import { getDailySlotEndTime } from './daily-slot-schedule.js'
+
 const DAY_MS = 86400000
 const BELARUS_OFFSET_MS = 3 * 60 * 60 * 1000
 
@@ -29,13 +31,9 @@ export const getVipSlotId = (rule, date) => `${date}_${rule.machineId}_${rule.st
 export const getVipRuleProblem = (rule, rules, settings) => {
   if (!Number.isInteger(rule.weekday) || rule.weekday < 0 || rule.weekday > 6) return 'Invalid weekday'
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(rule.startTime)) return 'Invalid slot time'
-  const duration = settings.slotDurationMinutes
-  const [hours, minutes] = rule.startTime.split(':').map(Number)
-  const start = hours * 60 + minutes
-  if (!Number.isFinite(duration) || duration < 30 || start < 540 || start + duration > 1350 || (start - 540) % duration !== 0) {
+  if (!getDailySlotEndTime(rule.weekday, rule.startTime, settings)) {
     return 'Time does not match the current slot schedule; edit this rule'
   }
-  if (rule.weekday === settings.maintenanceDay) return 'Day is closed for maintenance'
   if (rules.some((other) => other.id !== rule.id && other.isActive && (
     other.studentId === rule.studentId
     || (other.machineId === rule.machineId && other.weekday === rule.weekday && other.startTime === rule.startTime)
@@ -68,13 +66,11 @@ export const reconcileVipBookings = async ({ now = new Date(), settings, rules, 
         result.skipped += 1
         continue
       }
-      const startMinutes = Number(rule.startTime.slice(0, 2)) * 60 + Number(rule.startTime.slice(3))
-      const endMinutes = startMinutes + settings.slotDurationMinutes
       const booking = {
         id: getVipSlotId(rule, date), machineId: machine.id, studentId: student.id,
         studentName: student.name, roomNumber: student.roomNumber, date,
         startTime: rule.startTime,
-        endTime: `${String(Math.floor(endMinutes / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}`,
+        endTime: getDailySlotEndTime(rule.weekday, rule.startTime, settings),
         weekId: week.weekId, createdAt: now.getTime(), vipRuleId: rule.id,
       }
       const previous = workingBookings.filter((existing) => (

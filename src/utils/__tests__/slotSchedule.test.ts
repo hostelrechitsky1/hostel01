@@ -4,6 +4,7 @@ import {
     buildTimeSlots,
     formatSlotDurationLabel,
     getBookingEndTime,
+    getDailyTimeSlots,
     normalizeSlotDurationMinutes,
 } from '../slotSchedule';
 
@@ -27,7 +28,15 @@ describe('slotSchedule', () => {
             '19:00',
             '20:00',
             '21:00',
+            '22:00',
         ]);
+    });
+
+    it('offers only evening slots on the configured maintenance weekday', () => {
+        const settings = { maintenanceDay: 3, slotDurationMinutes: 60 };
+        expect(getDailyTimeSlots(3, settings)).toEqual(['20:00', '21:00', '22:00']);
+        expect(getDailyTimeSlots(4, settings)).toEqual(buildTimeSlots(60));
+        expect(getDailyTimeSlots(3, { ...settings, slotDurationMinutes: 240 })).toEqual([]);
     });
 
     it('normalizes custom durations to safe five minute steps', () => {

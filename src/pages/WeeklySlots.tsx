@@ -29,7 +29,7 @@ import { getResidentShortNameForLanguage } from '../utils/residentNames';
 import { hapticSelection, hapticSuccess } from '../utils/haptics';
 import { notifyError, notifyInfo, notifySuccess } from '../utils/notify';
 import { getBookNowFailureMessage, isBookingAvailabilityConflict } from '../utils/bookingMutations';
-import { buildTimeSlots, getSlotDurationMinutes } from '../utils/slotSchedule';
+import { getDailyTimeSlots, getSlotDurationMinutes, SLOT_DAY_END_TIME, SLOT_MAINTENANCE_START_TIME } from '../utils/slotSchedule';
 import { useBookingClock } from '../utils/useBookingClock';
 import { getReleasedStudentBookingWeek } from '../../shared/student-booking-schedule.js';
 
@@ -58,7 +58,7 @@ const isPastSlot = (date: Date, time: string) => {
 
     const now = getBelarusNow();
     const [slotHour, slotMinute] = time.split(':').map(Number);
-    return slotHour < now.getUTCHours() || (slotHour === now.getUTCHours() && slotMinute < now.getUTCMinutes());
+    return slotHour < now.getUTCHours() || (slotHour === now.getUTCHours() && slotMinute <= now.getUTCMinutes());
 };
 
 export default function WeeklySlots() {
@@ -87,7 +87,7 @@ export default function WeeklySlots() {
             bookedByYou: 'Ваша бронь',
             passed: 'Прошло',
             maintenance: 'Обслуживание',
-            maintenanceDay: 'День обслуживания',
+            maintenanceDay: `После обслуживания · ${SLOT_MAINTENANCE_START_TIME}–${SLOT_DAY_END_TIME}`,
             closed: 'Закрыто',
             loadingTitle: 'Загружаем слоты недели',
             errorTitle: 'Не удалось загрузить слоты недели',
@@ -117,7 +117,7 @@ export default function WeeklySlots() {
             bookedByYou: 'Booked by you',
             passed: 'Passed',
             maintenance: 'Maintenance',
-            maintenanceDay: 'Maintenance day',
+            maintenanceDay: `Evening hours after maintenance · ${SLOT_MAINTENANCE_START_TIME}–${SLOT_DAY_END_TIME}`,
             closed: 'Closed',
             loadingTitle: 'Loading weekly slots',
             errorTitle: 'Unable to load weekly slots',
@@ -159,7 +159,6 @@ export default function WeeklySlots() {
     const activeBookingWeekStart = useMemo(() => parseBelarusDateTime(activeBookingWeekStartKey), [activeBookingWeekStartKey]);
     const activeBookingWeekEnd = useMemo(() => getBelarusWeekEnd(activeBookingWeekStart), [activeBookingWeekStart]);
     const slotDurationMinutes = useMemo(() => getSlotDurationMinutes(settings), [settings]);
-    const timeSlots = useMemo(() => buildTimeSlots(slotDurationMinutes), [slotDurationMinutes]);
     const displayStart = useMemo(() => {
         const today = parseBelarusDateTime(currentDayKey);
         const currentWeekStart = getBelarusWeekStart(today);
@@ -182,23 +181,23 @@ export default function WeeklySlots() {
     ), [bookings, selectedDateKey]);
     const activeMachines = useMemo(() => machines.filter((machine) => machine.status === 'available'), [machines]);
     const maintenanceDay = settings.maintenanceDay ?? 3;
-    const isMaintenanceDay = getBelarusWeekday(selectedDate) === maintenanceDay;
+    const selectedWeekday = getBelarusWeekday(selectedDate);
+    const isMaintenanceDay = selectedWeekday === maintenanceDay;
+    const timeSlots = useMemo(() => getDailyTimeSlots(selectedWeekday, settings), [selectedWeekday, settings]);
     const userWeeklyBooking = useMemo(() => (
         bookings.find((booking) => booking.studentId === userId && booking.weekId === activeBookingWeekId) ?? null
     ), [activeBookingWeekId, bookings, userId]);
     const windowDisplay = getAutoOpenWindowDisplay();
     const totalCells = timeSlots.length * Math.max(machines.length, 1);
     const bookedCells = selectedDateBookings.length;
-    const freeCells = isMaintenanceDay
-        ? 0
-        : timeSlots.reduce((sum, time) => {
-            if (isPastSlot(selectedDate, time)) return sum;
-            return sum + activeMachines.filter((machine) => (
-                !selectedDateBookings.some((booking) => (
-                    booking.machineId === machine.id && booking.startTime === time
-                ))
-            )).length;
-        }, 0);
+    const freeCells = timeSlots.reduce((sum, time) => {
+        if (isPastSlot(selectedDate, time)) return sum;
+        return sum + activeMachines.filter((machine) => (
+            !selectedDateBookings.some((booking) => (
+                booking.machineId === machine.id && booking.startTime === time
+            ))
+        )).length;
+    }, 0);
 
     useEffect(() => {
         isMountedRef.current = true;
@@ -310,7 +309,7 @@ export default function WeeklySlots() {
             booking.machineId === machine.id && booking.startTime === time
         ));
 
-        if (settings.forceCloseBookings || !isSelectedInActiveWeek || isMaintenanceDay || machine.status !== 'available' || isPastSlot(selectedDate, time) || existingSlotBooking) {
+        if (settings.forceCloseBookings || !isSelectedInActiveWeek || !timeSlots.includes(time) || machine.status !== 'available' || isPastSlot(selectedDate, time) || existingSlotBooking) {
             notifyError(t.unavailable);
             return;
         }
@@ -505,7 +504,7 @@ export default function WeeklySlots() {
                             </div>
                             <div className="weekly-slots-date-number">{date.getUTCDate()}</div>
                             {isMaintenanceDate && (
-                                <span className="weekly-slots-date-badge">{t.maintenance}</span>
+                                <span className="weekly-slots-date-badge">{SLOT_MAINTENANCE_START_TIME}</span>
                             )}
                         </button>
                     );
@@ -515,9 +514,8 @@ export default function WeeklySlots() {
             <div className="weekly-slots-help">
                 {!isSelectedInActiveWeek
                     ? t.currentWeekendView
-                    : isMaintenanceDay
-                        ? t.maintenanceDay
-                        : (userWeeklyBooking ? t.yourWeekBooking : t.chooseFreeSlot)}
+                    : (userWeeklyBooking ? t.yourWeekBooking : t.chooseFreeSlot)}
+                {isMaintenanceDay && <div>{t.maintenanceDay}</div>}
             </div>
 
             {settings.forceCloseBookings && (
@@ -554,7 +552,7 @@ export default function WeeklySlots() {
                                 const slotId = `${selectedDateKey}_${machine.id}_${time.replace(':', '-')}`;
                                 const isPending = pendingSlotId === slotId;
                                 const isPast = isPastSlot(selectedDate, time);
-                                const isUnavailable = settings.forceCloseBookings || !isSelectedInActiveWeek || isMaintenanceDay || machine.status === 'maintenance' || isPast;
+                                const isUnavailable = settings.forceCloseBookings || !isSelectedInActiveWeek || machine.status === 'maintenance' || isPast;
                                 const isBookedByUser = booking?.studentId === user.id;
                                 const canBook = !booking && !isUnavailable && !userWeeklyBooking;
 
@@ -587,7 +585,7 @@ export default function WeeklySlots() {
                                         ) : (
                                             <>
                                                 <span>
-                                                    {isMaintenanceDay || machine.status === 'maintenance'
+                                                    {machine.status === 'maintenance'
                                                         ? t.maintenance
                                                         : isPast
                                                             ? t.passed

@@ -98,9 +98,13 @@ describe('WeeklySlots', () => {
         );
 
         expect(screen.getByText('Bookings now open entire week')).toBeInTheDocument();
-        expect(screen.getByText('Maintenance')).toBeInTheDocument();
         expect(await screen.findByText('Ivanov Ivan')).toBeInTheDocument();
         expect(screen.getByText('Room 401')).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole('button', { name: /Wed\s*6/ }));
+        expect(screen.getByText('Evening hours after maintenance · 20:00–23:00')).toBeInTheDocument();
+        expect(screen.getByText('21:30')).toBeInTheDocument();
+        expect(screen.queryByText('09:00')).not.toBeInTheDocument();
     });
 
     it('switches page chrome and booked names to Russian', async () => {
@@ -113,7 +117,6 @@ describe('WeeklySlots', () => {
         await userEvent.click(screen.getByRole('button', { name: /русский/i }));
 
         expect(await screen.findByText('Бронирование открыто всю неделю')).toBeInTheDocument();
-        expect(screen.getByText('Обслуживание')).toBeInTheDocument();
         expect(screen.getByText('Иванов Иван')).toBeInTheDocument();
     });
 });
