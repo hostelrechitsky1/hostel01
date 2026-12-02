@@ -34,7 +34,7 @@ import { ActionSpinner } from '../components/ActionSpinner';
 import { finishResidentPerfSpan } from '../utils/performance';
 import { notifyError, notifyInfo } from '../utils/notify';
 import { getBookNowFailureMessage, isBookingAvailabilityConflict } from '../utils/bookingMutations';
-import { getDailyTimeSlots, getSlotDurationMinutes, SLOT_DAY_END_TIME, SLOT_MAINTENANCE_START_TIME } from '../utils/slotSchedule';
+import { getDailyTimeSlots, getSlotDurationMinutes, SLOT_DAY_END_LABEL, SLOT_MAINTENANCE_START_TIME } from '../utils/slotSchedule';
 
 let confettiPromise: Promise<typeof import('react-confetti')> | null = null;
 
@@ -912,7 +912,7 @@ export default function BookingFlow() {
 
             {isMaintenanceDay && (
                 <p className="glass-panel" style={{ padding: '14px 16px', marginTop: 0, color: 'var(--text-muted)' }}>
-                    Evening hours after maintenance · {SLOT_MAINTENANCE_START_TIME}–{SLOT_DAY_END_TIME} Minsk time
+                    Evening hours after maintenance · {SLOT_MAINTENANCE_START_TIME}–{SLOT_DAY_END_LABEL} Minsk time
                 </p>
             )}
 

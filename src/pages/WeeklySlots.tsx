@@ -29,7 +29,7 @@ import { getResidentShortNameForLanguage } from '../utils/residentNames';
 import { hapticSelection, hapticSuccess } from '../utils/haptics';
 import { notifyError, notifyInfo, notifySuccess } from '../utils/notify';
 import { getBookNowFailureMessage, isBookingAvailabilityConflict } from '../utils/bookingMutations';
-import { getDailyTimeSlots, getSlotDurationMinutes, SLOT_DAY_END_TIME, SLOT_MAINTENANCE_START_TIME } from '../utils/slotSchedule';
+import { getDailyTimeSlots, getSlotDurationMinutes, SLOT_DAY_END_LABEL, SLOT_MAINTENANCE_START_TIME } from '../utils/slotSchedule';
 import { useBookingClock } from '../utils/useBookingClock';
 import { getReleasedStudentBookingWeek } from '../../shared/student-booking-schedule.js';
 
@@ -87,7 +87,7 @@ export default function WeeklySlots() {
             bookedByYou: 'Ваша бронь',
             passed: 'Прошло',
             maintenance: 'Обслуживание',
-            maintenanceDay: `После обслуживания · ${SLOT_MAINTENANCE_START_TIME}–${SLOT_DAY_END_TIME}`,
+            maintenanceDay: `После обслуживания · ${SLOT_MAINTENANCE_START_TIME}–${SLOT_DAY_END_LABEL}`,
             closed: 'Закрыто',
             loadingTitle: 'Загружаем слоты недели',
             errorTitle: 'Не удалось загрузить слоты недели',
@@ -117,7 +117,7 @@ export default function WeeklySlots() {
             bookedByYou: 'Booked by you',
             passed: 'Passed',
             maintenance: 'Maintenance',
-            maintenanceDay: `Evening hours after maintenance · ${SLOT_MAINTENANCE_START_TIME}–${SLOT_DAY_END_TIME}`,
+            maintenanceDay: `Evening hours after maintenance · ${SLOT_MAINTENANCE_START_TIME}–${SLOT_DAY_END_LABEL}`,
             closed: 'Closed',
             loadingTitle: 'Loading weekly slots',
             errorTitle: 'Unable to load weekly slots',

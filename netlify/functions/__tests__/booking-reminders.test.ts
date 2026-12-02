@@ -182,11 +182,13 @@ describe('booking reminder scheduling', () => {
   it('finds events on both sides of Minsk midnight', async () => {
     const candidates = [
       { ...booking, id: 'before-midnight', startTime: '22:29', endTime: '23:59' },
+      { ...booking, id: 'finishes-at-midnight', startTime: '23:00', endTime: '24:00' },
       { ...booking, id: 'after-midnight', date: '2026-09-29', startTime: '00:00', endTime: '01:30' },
     ]
     firestore.runFirestoreQueryDocuments.mockImplementation(async ({ filters }) => matchingBookings(candidates, filters))
     firestore.getFirestoreDocument.mockImplementation(async (_collection: string, id: string) => candidates.find((candidate) => candidate.id === id))
-    expect(await dispatchBookingReminders({ now: new Date('2026-09-28T20:45:00Z') })).toMatchObject({ examined: 2, sent: 2 })
+    expect(await dispatchBookingReminders({ now: new Date('2026-09-28T20:45:00Z') })).toMatchObject({ examined: 3, sent: 3 })
+    expect(emails.buildReminderEmail).toHaveBeenCalledWith('collect', candidates[1])
     const queriedDates = firestore.runFirestoreQueryDocuments.mock.calls.map(([query]) => query.filters[0].value.stringValue)
     expect([...new Set(queriedDates)]).toEqual(['2026-09-28', '2026-09-29'])
   })

@@ -73,22 +73,22 @@ describe('student booking release', () => {
     expect(firestore.commitFirestoreWrites).not.toHaveBeenCalled()
   })
 
-  it('opens only evening slots on Wednesday and ends the final slot at 23:00', async () => {
+  it('opens only evening slots on Wednesday and ends the final slot at midnight', async () => {
     vi.setSystemTime(new Date('2026-12-05T13:00:00Z'))
     firestore.getFirestoreDocument.mockResolvedValue({ fields: {
       maintenanceDay: { integerValue: '3' }, slotDurationMinutes: { integerValue: '60' },
     } })
 
     expect((await book({ date: '2026-12-09', startTime: '19:00' })).statusCode).toBe(409)
-    expect((await book({ date: '2026-12-09', startTime: '23:00' })).statusCode).toBe(409)
+    expect((await book({ date: '2026-12-09', startTime: '23:30' })).statusCode).toBe(409)
     expect(firestore.commitFirestoreWrites).not.toHaveBeenCalled()
 
-    const evening = await book({ date: '2026-12-09', startTime: '22:00' })
+    const evening = await book({ date: '2026-12-09', startTime: '23:00' })
     expect(evening.statusCode).toBe(200)
-    expect(JSON.parse(evening.body)).toMatchObject({ booking: { startTime: '22:00', endTime: '23:00' } })
+    expect(JSON.parse(evening.body)).toMatchObject({ booking: { startTime: '23:00', endTime: '24:00' } })
 
-    const weekday = await book({ date: '2026-12-10', startTime: '22:00' })
+    const weekday = await book({ date: '2026-12-10', startTime: '23:00' })
     expect(weekday.statusCode).toBe(200)
-    expect(JSON.parse(weekday.body)).toMatchObject({ booking: { startTime: '22:00', endTime: '23:00' } })
+    expect(JSON.parse(weekday.body)).toMatchObject({ booking: { startTime: '23:00', endTime: '24:00' } })
   })
 })

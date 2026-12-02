@@ -102,7 +102,7 @@ describe('WeeklySlots', () => {
         expect(screen.getByText('Room 401')).toBeInTheDocument();
 
         await userEvent.click(screen.getByRole('button', { name: /Wed\s*6/ }));
-        expect(screen.getByText('Evening hours after maintenance · 20:00–23:00')).toBeInTheDocument();
+        expect(screen.getByText('Evening hours after maintenance · 20:00–00:00')).toBeInTheDocument();
         expect(screen.getByText('21:30')).toBeInTheDocument();
         expect(screen.queryByText('09:00')).not.toBeInTheDocument();
     });

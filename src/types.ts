@@ -37,7 +37,8 @@ export const TIME_SLOTS = [
   "16:30",
   "18:00",
   "19:30",
-  "21:00"
+  "21:00",
+  "22:30"
 ] as const;
 
 export const SLOT_DURATION_MINUTES = DEFAULT_SLOT_DURATION_MINUTES;

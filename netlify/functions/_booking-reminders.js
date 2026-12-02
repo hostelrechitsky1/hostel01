@@ -3,6 +3,7 @@ import { getStore } from '@netlify/blobs'
 import { decodeFirestoreDocument, getFirestoreDocument, runFirestoreQueryDocuments } from './_resident-firestore.js'
 import { getReminderPreference } from './_reminder-preferences.js'
 import { buildReminderEmail, sendBrevoEmail } from './_reminder-email.js'
+import { SLOT_DAY_END_LABEL, SLOT_DAY_END_TIME } from '../../shared/daily-slot-schedule.js'
 
 const BOOKINGS_COL = 'bookings'
 const DELIVERIES_STORE = 'booking-reminder-deliveries'
@@ -25,20 +26,29 @@ const belarusDate = (timestamp) => new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Minsk', year: 'numeric', month: '2-digit', day: '2-digit',
 }).format(timestamp)
 
+const addReminderTime = (timesByDate, date, time) => {
+  if (!timesByDate.has(date)) timesByDate.set(date, [])
+  timesByDate.get(date).push({ stringValue: time })
+}
+
 const getReminderBookingDocuments = async (nowMs) => {
   // Group due minutes by local date so each event kind needs one query per day touched.
   const firstEventMinute = Math.ceil((nowMs + REMINDER_ADVANCE_MS - LATE_TOLERANCE_MS) / MINUTE_MS) * MINUTE_MS
   const lastEventTime = nowMs + REMINDER_ADVANCE_MS + EARLY_TOLERANCE_MS
-  const timesByDate = new Map()
+  const timesByField = { startTime: new Map(), endTime: new Map() }
   for (let timestamp = firstEventMinute; timestamp <= lastEventTime; timestamp += MINUTE_MS) {
     const date = belarusDate(timestamp)
-    if (!timesByDate.has(date)) timesByDate.set(date, [])
-    timesByDate.get(date).push({ stringValue: reminderTimeFormatter.format(timestamp) })
+    const time = reminderTimeFormatter.format(timestamp)
+    addReminderTime(timesByField.startTime, date, time)
+    addReminderTime(timesByField.endTime, date, time)
+    if (time === SLOT_DAY_END_LABEL) {
+      addReminderTime(timesByField.endTime, belarusDate(timestamp - MINUTE_MS), SLOT_DAY_END_TIME)
+    }
   }
 
   const queries = []
-  for (const [date, times] of timesByDate) {
-    for (const fieldPath of ['startTime', 'endTime']) {
+  for (const [fieldPath, timesByDate] of Object.entries(timesByField)) {
+    for (const [date, times] of timesByDate) {
       queries.push(runFirestoreQueryDocuments({
         collectionId: BOOKINGS_COL,
         filters: [

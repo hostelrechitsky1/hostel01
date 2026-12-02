@@ -39,7 +39,7 @@ import {
     MIN_SLOT_DURATION_MINUTES,
     normalizeSlotDurationMinutes,
     SLOT_DURATION_PRESETS,
-    SLOT_DAY_END_TIME,
+    SLOT_DAY_END_LABEL,
     SLOT_MAINTENANCE_START_TIME,
 } from '../utils/slotSchedule';
 
@@ -799,7 +799,7 @@ export default function ManagerPanel() {
                                 ))}
                             </select>
                             <p style={{ marginTop: '8px', fontSize: '13px', color: '#6b7280' }}>
-                                Slots on the selected day run from {SLOT_MAINTENANCE_START_TIME} to {SLOT_DAY_END_TIME}. Laundry closes at {SLOT_DAY_END_TIME} every day.
+                                Slots on the selected day run from {SLOT_MAINTENANCE_START_TIME} to {SLOT_DAY_END_LABEL}. Laundry closes at {SLOT_DAY_END_LABEL} every day.
                             </p>
                         </div>
 

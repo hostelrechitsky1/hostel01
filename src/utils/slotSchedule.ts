@@ -9,6 +9,7 @@ export {
     MAX_SLOT_DURATION_MINUTES,
     MIN_SLOT_DURATION_MINUTES,
     normalizeSlotDurationMinutes,
+    SLOT_DAY_END_LABEL,
     SLOT_DAY_END_TIME,
     SLOT_MAINTENANCE_START_TIME,
 } from '../../shared/daily-slot-schedule.js';

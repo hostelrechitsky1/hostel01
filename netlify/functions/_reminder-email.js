@@ -1,3 +1,5 @@
+import { SLOT_DAY_END_LABEL, SLOT_DAY_END_TIME } from '../../shared/daily-slot-schedule.js'
+
 const SENDER_EMAIL = 'hostel.rechitsky1@gmail.com'
 const SITE_URL = 'https://hostelone.netlify.app/'
 
@@ -72,6 +74,8 @@ u + .email-body .gmail-blend-difference { background:#000000;mix-blend-mode:diff
 export const buildReminderEmail = (kind, booking) => {
   const isStart = kind === 'start'
   if (!isStart && kind !== 'collect') throw new Error('Unknown reminder type')
+  const endsAtMidnight = booking.endTime === SLOT_DAY_END_TIME
+  const endTime = endsAtMidnight ? SLOT_DAY_END_LABEL : booking.endTime
   const title = isStart ? 'Your booking starts soon' : 'Time to collect your clothes'
   const subject = isStart ? 'Your wash starts in 15 minutes' : 'Your slot ends in 15 minutes'
   const intro = isStart
@@ -83,11 +87,11 @@ export const buildReminderEmail = (kind, booking) => {
   return {
     subject: `Hostelone · ${subject}`,
     htmlContent: shell({
-      title, intro, booking, action,
-      momentLabel: isStart ? 'Your booking starts at' : 'Your booking ends at',
-      momentTime: isStart ? booking.startTime : booking.endTime,
+      title, intro, booking: { ...booking, endTime }, action,
+      momentLabel: isStart ? 'Your booking starts at' : endsAtMidnight ? 'Your booking ends at midnight' : 'Your booking ends at',
+      momentTime: isStart ? booking.startTime : endTime,
     }),
-    textContent: `Hostelone laundry reminder\n\nHi ${String(booking.studentName || 'there').trim().split(/\s+/)[0]}, ${intro}\n\n${formatDate(booking.date)} · ${booking.startTime}–${booking.endTime} Minsk time · ${booking.machineName || `Machine ${booking.machineId}`}\n\n${action}\n\nManage reminders: ${SITE_URL}`,
+    textContent: `Hostelone laundry reminder\n\nHi ${String(booking.studentName || 'there').trim().split(/\s+/)[0]}, ${intro}\n\n${formatDate(booking.date)} · ${booking.startTime}–${endTime} Minsk time · ${booking.machineName || `Machine ${booking.machineId}`}\n\n${action}\n\nManage reminders: ${SITE_URL}`,
   }
 }
 
