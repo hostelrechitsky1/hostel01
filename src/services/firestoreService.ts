@@ -524,17 +524,22 @@ export const firestoreService = {
         return result;
     },
 
-    async cancelBooking(id: string) {
-        const bookingRef = doc(db, BOOKINGS_COL, id);
-        const bookingSnapshot = await getDoc(bookingRef);
-        if (bookingSnapshot.exists()) {
-            const booking = bookingSnapshot.data() as Booking;
-            const limitId = `${booking.studentId}_${booking.weekId}`;
-            await deleteDoc(doc(db, BOOKING_LIMITS_COL, limitId));
-        }
+    async cancelBooking(booking: Pick<Booking, 'id' | 'studentId' | 'createdAt'>) {
+        const bookingRef = doc(db, BOOKINGS_COL, booking.id);
+        const cancelled = await runTransaction(db, async (transaction) => {
+            const current = (await transaction.get(bookingRef)).data() as Booking | undefined;
+            if (!current || current.studentId !== booking.studentId || current.createdAt !== booking.createdAt) {
+                return false;
+            }
 
-        await deleteDoc(bookingRef);
+            const limitRef = doc(db, BOOKING_LIMITS_COL, `${current.studentId}_${current.weekId}`);
+            const limit = await transaction.get(limitRef);
+            if (limit.data()?.bookingId === booking.id) transaction.delete(limitRef);
+            transaction.delete(bookingRef);
+            return true;
+        });
         clearCacheByPrefix('bookings:');
+        return cancelled;
     },
 
     async reserveVipBooking(booking: Booking, previous: Booking[], rule: VipRecurringRule): Promise<{ overridden: number }> {

@@ -8,6 +8,8 @@ export type BookingMutationErrorCode =
 export type CancelBookingMutationErrorCode =
     | 'not_found'
     | 'not_allowed'
+    | 'identity_not_verified'
+    | 'booking_changed'
     | 'already_started'
     | 'system_error';
 
@@ -22,6 +24,8 @@ const BOOKING_MUTATION_ERROR_CODES = new Set<BookingMutationErrorCode>([
 const CANCEL_BOOKING_MUTATION_ERROR_CODES = new Set<CancelBookingMutationErrorCode>([
     'not_found',
     'not_allowed',
+    'identity_not_verified',
+    'booking_changed',
     'already_started',
     'system_error',
 ]);

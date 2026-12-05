@@ -18,6 +18,7 @@ import {
     sortBookingsChronologically,
     sortMachines,
     sortStudentBookingsByRecent,
+    writeResidentCache,
 } from './residentCache';
 import {
     decodeFirestoreDocument,
@@ -264,23 +265,24 @@ export const residentFirestoreService = {
         const normalizedDate = date.trim();
         if (!normalizedDate) return [];
 
-        return resolveResidentCache(getBookingsByDateCacheKey(normalizedDate), CACHE_MAX_AGE_MS.bookingsByWeek, async () => {
-            try {
-                const documents = await runFirestoreQueryDocuments({
-                    collectionId: BOOKINGS_COL,
-                    filters: [{
-                        fieldPath: 'date',
-                        op: 'EQUAL',
-                        value: { stringValue: normalizedDate },
-                    }],
-                });
+        let bookings: Booking[];
+        try {
+            const documents = await runFirestoreQueryDocuments({
+                collectionId: BOOKINGS_COL,
+                filters: [{
+                    fieldPath: 'date',
+                    op: 'EQUAL',
+                    value: { stringValue: normalizedDate },
+                }],
+            });
 
-                return sortBookingsChronologically(documents.map((document) => decodeFirestoreDocument<Booking>(document)));
-            } catch (error) {
-                console.warn('REST date bookings fetch failed, falling back to Firestore Lite.', error);
-                return fetchBookingsForDateViaLiteFallback(normalizedDate);
-            }
-        });
+            bookings = sortBookingsChronologically(documents.map((document) => decodeFirestoreDocument<Booking>(document)));
+        } catch (error) {
+            console.warn('REST date bookings fetch failed, falling back to Firestore Lite.', error);
+            bookings = await fetchBookingsForDateViaLiteFallback(normalizedDate);
+        }
+        writeResidentCache(getBookingsByDateCacheKey(normalizedDate), bookings);
+        return bookings;
     },
 
     async getRecentBookingsForStudent(studentId: string, limitCount = 12): Promise<Booking[]> {

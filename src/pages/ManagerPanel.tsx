@@ -350,16 +350,21 @@ export default function ManagerPanel() {
         }
     };
 
-    const cancelBooking = async (id: string) => {
+    const cancelBooking = async (booking: Booking) => {
         if (!requireBookingManager()) return;
         const confirmed = await confirmDialog('Cancel Booking?', 'Are you sure you want to cancel this booking?', {
             confirmText: 'Cancel Booking',
             cancelText: 'Keep Booking',
             isDanger: true
         });
-        if (confirmed) {
-            await firestoreService.cancelBooking(id);
+        if (!confirmed) return;
+        try {
+            const cancelled = await firestoreService.cancelBooking(booking);
             setBookingRetry((current) => current + 1);
+            if (!cancelled) toast.error('This booking has changed. Check the updated list before cancelling.');
+        } catch (error) {
+            console.error('Manager cancellation failed', error);
+            toast.error('Could not confirm the cancellation. Try again after refreshing.');
         }
     };
 
@@ -1480,7 +1485,7 @@ export default function ManagerPanel() {
                                             </div>
                                         </div>
                                         <button
-                                            onClick={() => cancelBooking(b.id)}
+                                            onClick={() => cancelBooking(b)}
                                             style={{
                                                 color: 'var(--error)',
                                                 background: 'rgba(239, 68, 68, 0.1)',

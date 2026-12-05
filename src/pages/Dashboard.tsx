@@ -1178,10 +1178,13 @@ export default function Dashboard() {
         });
     };
 
-    const handleResidentBookingCancelled = (cancelledBookingId: string) => {
+    const handleResidentBookingCancelled = (cancelled: Booking) => {
+        const keepBooking = (booking: Booking) => booking.id !== cancelled.id
+            || booking.studentId !== cancelled.studentId
+            || booking.createdAt !== cancelled.createdAt;
         startTransition(() => {
-            setWeekBookings((currentBookings) => currentBookings.filter((booking) => booking.id !== cancelledBookingId));
-            setRecentBookings((currentBookings) => currentBookings.filter((booking) => booking.id !== cancelledBookingId));
+            setWeekBookings((currentBookings) => currentBookings.filter(keepBooking));
+            setRecentBookings((currentBookings) => currentBookings.filter(keepBooking));
         });
     };
     const topAlertType = settings.topAlert?.type ?? 'info';

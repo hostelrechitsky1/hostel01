@@ -18,7 +18,7 @@ interface DashboardBookingSummaryProps {
     now: Date;
     releasedWeekStart: string | null;
     isRussian?: boolean;
-    onBookingCancelled: (bookingId: string) => void;
+    onBookingCancelled: (booking: Booking) => void;
 }
 
 let residentMutationsServicePromise: Promise<typeof import('../services/residentMutationsService')> | null = null;
@@ -133,7 +133,7 @@ export default function DashboardBookingSummary({
 
         try {
             const { residentMutationsService } = await loadResidentMutationsService();
-            const result = await residentMutationsService.cancelBooking(cancelModalBooking.id, user.id);
+            const result = await residentMutationsService.cancelBooking(cancelModalBooking, user);
 
             if (!result.success) {
                 setCancelModalMessage({ type: 'error', text: getCancelBookingFailureMessage(result.errorCode, result.error) });
@@ -141,7 +141,7 @@ export default function DashboardBookingSummary({
             }
 
             hapticSuccess();
-            onBookingCancelled(cancelModalBooking.id);
+            onBookingCancelled(cancelModalBooking);
             setCancelModalMessage({
                 type: 'success',
                 text: t.cancelSuccess

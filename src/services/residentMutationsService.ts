@@ -1,4 +1,4 @@
-import type { Booking, Feedback } from '../types';
+import type { Booking, Feedback, Student } from '../types';
 import { clearResidentCacheByPrefix } from './residentCache';
 import {
     resolveBookingMutationErrorCode,
@@ -6,7 +6,6 @@ import {
     type BookingMutationErrorCode,
     type CancelBookingMutationErrorCode,
 } from '../utils/bookingMutations';
-import { getBelarusNow, parseBelarusDateTime } from '../utils/time';
 
 export type BookingMutationResult = {
     success: boolean;
@@ -25,7 +24,6 @@ export type CancelBookingMutationResult = {
 };
 
 let firebaseMutationFallbackPromise: Promise<{
-    cancelBooking: (bookingId: string, studentId: string) => Promise<CancelBookingMutationResult>;
     addFeedback: (feedback: Feedback) => Promise<void>;
 }> | null = null;
 
@@ -66,36 +64,6 @@ const loadFirebaseMutationFallback = () => {
         import('../firebase'),
         import('firebase/firestore'),
     ]).then(([{ db }, firestore]) => ({
-        async cancelBooking(bookingId: string, studentId: string): Promise<CancelBookingMutationResult> {
-            const bookingRef = firestore.doc(db, 'bookings', bookingId);
-            const bookingSnapshot = await firestore.getDoc(bookingRef);
-
-            if (!bookingSnapshot.exists()) {
-                return { success: false, error: 'This booking was already removed.', errorCode: 'not_found' };
-            }
-
-            const booking = bookingSnapshot.data() as Booking;
-            if (booking.studentId !== studentId) {
-                return { success: false, error: 'You can only cancel your own booking.', errorCode: 'not_allowed' };
-            }
-
-            const bookingStartAt = parseBelarusDateTime(booking.date, booking.startTime);
-            if (bookingStartAt.getTime() <= getBelarusNow().getTime()) {
-                return {
-                    success: false,
-                    error: 'This booking has already started and can no longer be cancelled.',
-                    errorCode: 'already_started'
-                };
-            }
-
-            const limitId = `${booking.studentId}_${booking.weekId}`;
-            const batch = firestore.writeBatch(db);
-            batch.delete(firestore.doc(db, 'bookingLimits', limitId));
-            batch.delete(bookingRef);
-            await batch.commit();
-            return { success: true, bookingId };
-        },
-
         async addFeedback(feedback: Feedback) {
             await firestore.setDoc(firestore.doc(db, 'feedbacks', feedback.id), feedback);
         },
@@ -179,10 +147,16 @@ export const residentMutationsService = {
         }
     },
 
-    async cancelBooking(bookingId: string, studentId: string): Promise<CancelBookingMutationResult> {
+    async cancelBooking(booking: Pick<Booking, 'id' | 'createdAt'>, user: Pick<Student, 'id' | 'roomNumber' | 'pin'>): Promise<CancelBookingMutationResult> {
         try {
             const result = normalizeCancelBookingMutationResult(
-                await postJson<CancelBookingMutationResult>('/.netlify/functions/resident-cancel-booking', { bookingId, studentId })
+                await postJson<CancelBookingMutationResult>('/.netlify/functions/resident-cancel-booking', {
+                    bookingId: booking.id,
+                    createdAt: booking.createdAt,
+                    studentId: user.id,
+                    roomNumber: user.roomNumber,
+                    pin: user.pin,
+                })
             );
 
             if (result.success) {
@@ -203,15 +177,12 @@ export const residentMutationsService = {
                 };
             }
 
-            console.warn('Resident cancel booking function failed, falling back to Firebase delete.', error);
-            const fallback = await loadFirebaseMutationFallback();
-            const result = normalizeCancelBookingMutationResult(await fallback.cancelBooking(bookingId, studentId));
-
-            if (result.success) {
-                clearResidentCacheByPrefix('bookings:');
-            }
-
-            return result;
+            console.warn('Resident cancellation could not be confirmed.', error);
+            return {
+                success: false,
+                error: 'Could not confirm the cancellation. Refresh to check your booking.',
+                errorCode: 'system_error',
+            };
         }
     },
 
