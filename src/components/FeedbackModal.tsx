@@ -59,14 +59,14 @@ export default function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
         <div style={{
             position: 'fixed', inset: 0, zIndex: 1000,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)'
+            background: 'var(--overlay-bg)', backdropFilter: 'blur(8px)'
         }}>
             <div
                 className="glass-panel animate-fade-in"
                 style={{
                     width: '90%', maxWidth: '400px',
-                    background: 'rgba(15, 23, 42, 0.95)',
-                    border: '1px solid rgba(255,255,255,0.1)',
+                    background: 'var(--surface-raised)',
+                    border: '1px solid var(--glass-border)',
                     borderRadius: '24px', padding: '24px',
                     boxShadow: '0 20px 50px rgba(0,0,0,0.5)'
                 }}
@@ -74,7 +74,7 @@ export default function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
                 {success ? (
                     <div className="flex-center" style={{ flexDirection: 'column', padding: '40px 0' }}>
                         <div style={{ background: 'rgba(16, 185, 129, 0.2)', padding: '20px', borderRadius: '50%', marginBottom: '16px' }}>
-                            <Check size={40} color="#10b981" />
+                            <Check size={40} color="var(--success)" />
                         </div>
                         <h3>Feedback Sent!</h3>
                         <p style={{ color: 'var(--text-muted)' }}>Thanks for improving the hostel.</p>
@@ -123,16 +123,15 @@ export default function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
                             placeholder="Tell us what you think..."
                             style={{
                                 width: '100%', height: '120px',
-                                background: 'rgba(0,0,0,0.2)',
-                                border: '1px solid rgba(255,255,255,0.1)',
+                                background: 'var(--field-bg)',
+                                border: '1px solid var(--field-border)',
                                 borderRadius: '16px',
                                 padding: '16px',
-                                color: 'white',
+                                color: 'var(--text-main)',
                                 marginBottom: '24px',
                                 fontSize: '17px',
                                 resize: 'none',
                                 boxSizing: 'border-box',
-                                outline: 'none',
                                 appearance: 'none',
                                 WebkitAppearance: 'none'
                             }}

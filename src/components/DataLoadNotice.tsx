@@ -50,7 +50,7 @@ export function DataLoadNotice({
                         flexShrink: 0
                     }}
                 >
-                    <Icon size={compact ? 20 : 22} color={isError ? '#f87171' : '#f59e0b'} />
+                    <Icon size={compact ? 20 : 22} color={isError ? 'var(--error)' : 'var(--warning)'} />
                 </div>
 
                 <div>

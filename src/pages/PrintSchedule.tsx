@@ -151,7 +151,7 @@ export default function PrintSchedule() {
                         <h2 style={{ margin: 0, fontSize: '18px' }}>{t.title}</h2>
                         <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '12px' }}>
                             {formatBelarusMonthDayLabel(weekStart)} - {formatBelarusMonthDayYearLabel(weekEnd)}
-                            {weekOffset === 1 && <span style={{ marginLeft: '8px', color: 'var(--primary)', fontWeight: 'bold' }}>{t.nextWeekTag}</span>}
+                            {weekOffset === 1 && <span style={{ marginLeft: '8px', color: 'var(--primary-text)', fontWeight: 'bold' }}>{t.nextWeekTag}</span>}
                         </p>
                         <p style={{ margin: '6px 0 0', color: 'var(--text-muted)', fontSize: '12px' }}>
                             {t.tip}
@@ -175,7 +175,7 @@ export default function PrintSchedule() {
                         {t.nextWeek}
                     </button>
 
-                    <div style={{ display: 'flex', alignItems: 'center', background: 'white', borderRadius: '8px', padding: '4px 8px', border: '1px solid var(--glass-border)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', background: 'var(--field-bg)', borderRadius: '8px', padding: '4px 8px', border: '1px solid var(--field-border)' }}>
                         <span style={{ fontSize: '12px', color: 'var(--text-muted)', marginRight: '8px' }}>{t.maintenance}</span>
                         <select
                             value={maintenanceDay}
@@ -187,7 +187,6 @@ export default function PrintSchedule() {
                                 fontWeight: 500,
                                 color: 'var(--text-main)',
                                 cursor: 'pointer',
-                                outline: 'none'
                             }}
                         >
                             {DAYS_OF_WEEK.map((day, index) => (
@@ -204,9 +203,7 @@ export default function PrintSchedule() {
                             borderRadius: '8px',
                             display: 'flex',
                             alignItems: 'center',
-                            gap: '8px',
-                            background: '#fff',
-                            color: '#000'
+                            gap: '8px'
                         }}
                     >
                         <Printer size={18} /> {t.printNow}
@@ -215,7 +212,7 @@ export default function PrintSchedule() {
             </div>
 
             {/* Printable Content */}
-            <div className="printable-area">
+            <div className="printable-area print-content">
                 {machines.map((machine, index) => (
                     <div key={machine.id} className="page-break" style={{
                         pageBreakAfter: index === machines.length - 1 ? 'auto' : 'always',
@@ -225,7 +222,7 @@ export default function PrintSchedule() {
                     }}>
                         {/* Header */}
                         <div style={{
-                            borderBottom: '2px solid #000',
+                            borderBottom: '2px solid var(--print-rule)',
                             paddingBottom: '10px',
                             marginBottom: '10px',
                             display: 'flex',
@@ -233,18 +230,18 @@ export default function PrintSchedule() {
                             alignItems: 'flex-end'
                         }}>
                             <div>
-                                <h1 style={{ margin: 0, fontSize: '24px', color: '#000' }}>{machine.name}</h1>
-                                <div style={{ fontSize: '14px', color: '#666' }}>Formatted for A4 Landscape · {slotDurationLabel} slots</div>
+                                <h1 style={{ margin: 0, fontSize: '24px' }}>{machine.name}</h1>
+                                <div style={{ fontSize: '14px', color: 'var(--print-muted)' }}>Formatted for A4 Landscape · {slotDurationLabel} slots</div>
                             </div>
                             <div style={{ textAlign: 'right' }}>
-                                <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#000' }}>
+                                <div style={{ fontSize: '18px', fontWeight: 'bold' }}>
                                     {formatBelarusMonthDayLabel(weekStart)} - {formatBelarusMonthDayLabel(weekEnd)}
                                 </div>
                             </div>
                         </div>
 
                         {/* Matrix Table */}
-                        <div style={{ flex: 1, border: '1px solid #000' }}>
+                        <div style={{ flex: 1, border: '1px solid var(--print-rule)' }}>
                             <table style={{ width: '100%', height: '100%', borderCollapse: 'collapse', fontSize: '11px', tableLayout: 'fixed' }}>
                                 <thead>
                                     <tr>
@@ -260,7 +257,7 @@ export default function PrintSchedule() {
                                 <tbody>
                                     {timeSlots.map(time => (
                                         <tr key={time}>
-                                            <td style={{ ...scheduleCellStyle, background: '#f5f5f5', fontWeight: 'bold', textAlign: 'center' }}>
+                                            <td style={{ ...scheduleCellStyle, background: 'var(--print-striped)', fontWeight: 'bold', textAlign: 'center' }}>
                                                 {time}
                                             </td>
                                             {weekDays.map(day => {
@@ -289,7 +286,7 @@ export default function PrintSchedule() {
 
                                                 if (!slotsByWeekday[getBelarusWeekday(day)].includes(time)) {
                                                     return (
-                                                        <td key={day.toString()} style={{ ...scheduleCellStyle, background: '#eee', color: '#999', textAlign: 'center' }}>
+                                                        <td key={day.toString()} style={{ ...scheduleCellStyle, background: 'var(--print-striped)', color: 'var(--print-muted)', textAlign: 'center' }}>
                                                             {'—'}
                                                         </td>
                                                     );
@@ -311,23 +308,19 @@ export default function PrintSchedule() {
             </div>
 
             <style>{`
+                .printable-area {
+                    width: 297mm;
+                    margin: 0 auto;
+                    padding: 10px;
+                }
                 @media print {
                     @page { 
                         size: A4 landscape;
                         margin: 1cm;
                     }
-                    .no-print { display: none !important; }
-                    .printable-area { display: block !important; }
-                    body { background: white !important; color: black !important; }
-                    .page-break { break-after: page; page-break-after: always; break-inside: avoid; width: 297mm; height: 210mm; }
+                    .printable-area { width: auto; padding: 0; }
+                    .page-break { break-after: page; page-break-after: always; break-inside: avoid; }
                     .page-break:last-child { break-after: auto; page-break-after: auto; }
-                }
-                .printable-area {
-                    width: 297mm; /* A4 Landscape */
-                    margin: 0 auto;
-                    background: white;
-                    padding: 10px;
-                    color: black;
                 }
             `}</style>
         </div >
@@ -336,18 +329,16 @@ export default function PrintSchedule() {
 
 const headerStyle = {
     padding: '4px',
-    border: '1px solid #000',
-    background: '#eee',
+    border: '1px solid var(--print-rule)',
+    background: 'var(--print-striped)',
     textAlign: 'center' as const,
-    fontSize: '11px',
-    color: '#000'
+    fontSize: '11px'
 };
 
 const cellStyle = {
     padding: '4px',
-    border: '1px solid #000',
+    border: '1px solid var(--print-rule)',
     verticalAlign: 'top' as const,
     height: '30px', // Compact height
-    color: '#000',
     fontSize: '10px'
 };

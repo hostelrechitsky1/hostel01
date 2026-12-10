@@ -246,7 +246,7 @@ export default function LoginScreen() {
                             justifyContent: 'center',
                             margin: '0 auto 20px auto'
                         }}>
-                            <Building size={40} color="#818cf8" />
+                            <Building size={40} color="var(--primary-text)" />
                         </div>
                         <h1 className="text-gradient login-card-title" style={{ margin: 0, fontSize: '28px' }}>{t.portalTitle}</h1>
                         <p className="login-card-subtitle" style={{ color: 'var(--text-muted)', marginTop: '8px' }}>{t.portalSubtitle}</p>
@@ -259,6 +259,7 @@ export default function LoginScreen() {
                                         {t.roomLabel}
                                     </label>
                                     <input
+                                        className="form-control"
                                         type="text"
                                         value={room}
                                         onChange={(e) => setRoom(e.target.value)}
@@ -269,12 +270,7 @@ export default function LoginScreen() {
                                             width: '100%',
                                             padding: '16px',
                                             borderRadius: '12px',
-                                            background: 'var(--glass-bg)',
-                                            border: '1px solid var(--glass-border)',
-                                            color: 'var(--text-main)',
-                                            fontSize: '18px',
-                                            outline: 'none',
-                                            boxSizing: 'border-box'
+                                            fontSize: '18px'
                                         }}
                                     />
                                 </div>
@@ -303,6 +299,7 @@ export default function LoginScreen() {
                                 <p style={{ textAlign: 'center', marginBottom: '16px' }}>{t.enterRoomPin}</p>
                                 <div className="login-card-field" style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginBottom: '20px' }}>
                                     <input
+                                        className="form-control"
                                         type="password"
                                         inputMode="numeric"
                                         maxLength={3}
@@ -316,11 +313,7 @@ export default function LoginScreen() {
                                             fontSize: '24px',
                                             textAlign: 'center',
                                             letterSpacing: '8px',
-                                            borderRadius: '12px',
-                                            border: '1px solid var(--glass-border)',
-                                            background: 'var(--glass-bg)',
-                                            color: 'var(--text-main)',
-                                            outline: 'none'
+                                            borderRadius: '12px'
                                         }}
                                     />
                                 </div>
@@ -364,7 +357,7 @@ export default function LoginScreen() {
                                             }}
                                         >
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-                                                <div style={{ background: 'rgba(255,255,255,0.1)', padding: '8px', borderRadius: '50%' }}>
+                                                <div style={{ background: 'var(--surface-muted)', padding: '8px', borderRadius: '50%' }}>
                                                     <User size={20} />
                                                 </div>
                                                 <span style={{ fontSize: '16px', fontWeight: 500, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>

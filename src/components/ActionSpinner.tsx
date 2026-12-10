@@ -5,19 +5,19 @@ interface ActionSpinnerProps {
 
 const toneMap: Record<NonNullable<ActionSpinnerProps['tone']>, { ring: string; glow: string; dot: string }> = {
     primary: {
-        ring: 'rgba(124, 124, 255, 0.9)',
+        ring: 'var(--primary-text)',
         glow: 'rgba(124, 124, 255, 0.3)',
-        dot: '#ffffff',
+        dot: 'var(--primary-text)',
     },
     inverted: {
         ring: 'rgba(255, 255, 255, 0.92)',
         glow: 'rgba(255, 255, 255, 0.22)',
-        dot: 'rgba(129, 140, 248, 0.95)',
+        dot: 'var(--on-solid)',
     },
     neutral: {
-        ring: 'rgba(255, 255, 255, 0.82)',
+        ring: 'var(--text-muted)',
         glow: 'rgba(129, 140, 248, 0.22)',
-        dot: '#c4b5fd',
+        dot: 'var(--primary-text)',
     },
 };
 

@@ -43,7 +43,7 @@ export default function ManagerLogin() {
                         justifyContent: 'center',
                         margin: '0 auto 20px auto'
                     }}>
-                        <ShieldCheck size={40} color="#10b981" />
+                        <ShieldCheck size={40} color="var(--success)" />
                     </div>
                     <h1 className="text-gradient" style={{ margin: 0, fontSize: '28px' }}>Manager Access</h1>
                     <p style={{ color: 'var(--text-muted)', marginTop: '8px' }}>Restricted Area</p>
@@ -52,6 +52,7 @@ export default function ManagerLogin() {
                 <form onSubmit={handleLogin}>
                     <div style={{ marginBottom: '20px' }}>
                         <input
+                            className="form-control"
                             type="password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
@@ -62,11 +63,7 @@ export default function ManagerLogin() {
                                 width: '100%',
                                 padding: '16px',
                                 borderRadius: '12px',
-                                background: 'var(--glass-bg)',
-                                border: '1px solid var(--glass-border)',
-                                color: 'var(--text-main)',
-                                fontSize: '18px',
-                                outline: 'none'
+                                fontSize: '18px'
                             }}
                         />
                         {error && <p style={{ color: 'var(--error)', fontSize: '14px', marginTop: '8px', textAlign: 'center' }}>{error}</p>}
@@ -84,7 +81,7 @@ export default function ManagerLogin() {
                             alignItems: 'center',
                             justifyContent: 'center',
                             gap: '8px',
-                            background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' // Green gradient
+                            background: 'var(--success-fill)'
                         }}
                     >
                         Access Panel <ArrowRight size={18} />

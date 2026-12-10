@@ -55,19 +55,19 @@ const DEFAULT_VIP_FORM = {
 const feedbackTypeMeta = {
     bug: {
         label: 'Bug',
-        color: '#f87171',
+        color: 'var(--error)',
         background: 'rgba(239, 68, 68, 0.14)',
         border: 'rgba(239, 68, 68, 0.24)'
     },
     feature: {
         label: 'Suggestion',
-        color: '#60a5fa',
+        color: 'var(--info)',
         background: 'rgba(59, 130, 246, 0.14)',
         border: 'rgba(59, 130, 246, 0.24)'
     },
     other: {
         label: 'General',
-        color: '#c4b5fd',
+        color: 'var(--violet)',
         background: 'rgba(139, 92, 246, 0.14)',
         border: 'rgba(139, 92, 246, 0.24)'
     }
@@ -774,18 +774,18 @@ export default function ManagerPanel() {
 
             <div style={{ display: 'grid', gap: '32px' }}>
                 {/* Global Settings */}
-                <div style={{ background: '#1f2937', padding: '24px', borderRadius: '16px', border: '1px solid #374151' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px', paddingBottom: '16px', borderBottom: '1px solid #374151' }}>
+                <div style={{ background: 'var(--surface-raised)', padding: '24px', borderRadius: '16px', border: '1px solid var(--glass-border)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px', paddingBottom: '16px', borderBottom: '1px solid var(--glass-border)' }}>
                         <div style={{ padding: '8px', background: 'rgba(59, 130, 246, 0.1)', borderRadius: '8px' }}>
-                            <AlertTriangle size={24} color="#3b82f6" />
+                            <AlertTriangle size={24} color="var(--info)" />
                         </div>
-                        <h2 style={{ margin: 0, fontSize: '1.25rem', color: 'white' }}>System Configuration</h2>
+                        <h2 style={{ margin: 0, fontSize: '1.25rem', color: 'var(--text-main)' }}>System Configuration</h2>
                     </div>
 
                     <div style={{ display: 'grid', gap: '24px' }}>
                         {/* Maintenance Schedule */}
-                        <div style={{ background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '12px' }}>
-                            <label style={{ display: 'block', marginBottom: '8px', fontWeight: '500', color: '#9ca3af' }}>Maintenance until {SLOT_MAINTENANCE_START_TIME}</label>
+                        <div style={{ background: 'var(--surface-muted)', padding: '16px', borderRadius: '12px' }}>
+                            <label style={{ display: 'block', marginBottom: '8px', fontWeight: '500', color: 'var(--text-muted)' }}>Maintenance until {SLOT_MAINTENANCE_START_TIME}</label>
                             <select
                                 value={settings.maintenanceDay ?? 3} // Default Wed
                                 onChange={(e) => updateSettings({ maintenanceDay: parseInt(e.target.value) })}
@@ -793,9 +793,9 @@ export default function ManagerPanel() {
                                     width: '100%',
                                     padding: '12px',
                                     borderRadius: '8px',
-                                    background: '#374151',
-                                    border: '1px solid #4b5563',
-                                    color: 'white',
+                                    background: 'var(--field-bg)',
+                                    border: '1px solid var(--field-border)',
+                                    color: 'var(--text-main)',
                                     cursor: 'pointer'
                                 }}
                             >
@@ -803,13 +803,13 @@ export default function ManagerPanel() {
                                     <option key={day} value={index}>{day}</option>
                                 ))}
                             </select>
-                            <p style={{ marginTop: '8px', fontSize: '13px', color: '#6b7280' }}>
+                            <p style={{ marginTop: '8px', fontSize: '13px', color: 'var(--text-muted)' }}>
                                 Slots on the selected day run from {SLOT_MAINTENANCE_START_TIME} to {SLOT_DAY_END_LABEL}. Laundry closes at {SLOT_DAY_END_LABEL} every day.
                             </p>
                         </div>
 
-                        <div style={{ background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '12px' }}>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', fontWeight: '500', color: '#9ca3af' }}>
+                        <div style={{ background: 'var(--surface-muted)', padding: '16px', borderRadius: '12px' }}>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', fontWeight: '500', color: 'var(--text-muted)' }}>
                                 <Clock3 size={16} /> Slot Duration
                             </label>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
@@ -846,26 +846,26 @@ export default function ManagerPanel() {
                                         width: '100%',
                                         padding: '12px',
                                         borderRadius: '8px',
-                                        background: '#374151',
-                                        border: '1px solid #4b5563',
-                                        color: 'white'
+                                        background: 'var(--field-bg)',
+                                        border: '1px solid var(--field-border)',
+                                        color: 'var(--text-main)'
                                     }}
                                 />
-                                <div style={{ fontSize: '13px', color: '#6b7280' }}>
+                                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
                                     Current: {slotDurationLabel} · {availableTimeSlots.length} slots per machine/day
                                 </div>
                             </div>
-                            <p style={{ marginTop: '10px', fontSize: '13px', color: '#6b7280' }}>
+                            <p style={{ marginTop: '10px', fontSize: '13px', color: 'var(--text-muted)' }}>
                                 Starts: {availableTimeSlots[0]} - {availableTimeSlots[availableTimeSlots.length - 1]}
                             </p>
                         </div>
 
                         {/* Top Alert Configuration */}
-                        <div style={{ background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '12px' }}>
+                        <div style={{ background: 'var(--surface-muted)', padding: '16px', borderRadius: '12px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-                                <label style={{ fontWeight: '500', color: '#9ca3af' }}>Top Dashboard Alert</label>
+                                <label style={{ fontWeight: '500', color: 'var(--text-muted)' }}>Top Dashboard Alert</label>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                    <span style={{ fontSize: '12px', color: settings.topAlert?.isActive ? '#4ade80' : '#ef4444' }}>
+                                    <span style={{ fontSize: '12px', color: settings.topAlert?.isActive ? 'var(--success)' : 'var(--error)' }}>
                                         {settings.topAlert?.isActive ? 'ACTIVE' : 'INACTIVE'}
                                     </span>
                                     <button
@@ -876,7 +876,7 @@ export default function ManagerPanel() {
                                             }
                                         })}
                                         style={{
-                                            background: settings.topAlert?.isActive ? '#10b981' : '#ef4444',
+                                            background: settings.topAlert?.isActive ? 'var(--success-fill)' : 'var(--error-fill)',
                                             width: '40px',
                                             height: '20px',
                                             borderRadius: '20px',
@@ -913,9 +913,9 @@ export default function ManagerPanel() {
                                         width: '100%',
                                         padding: '12px',
                                         borderRadius: '8px',
-                                        background: '#374151',
-                                        border: '1px solid #4b5563',
-                                        color: 'white'
+                                        background: 'var(--field-bg)',
+                                        border: '1px solid var(--field-border)',
+                                        color: 'var(--text-main)'
                                     }}
                                 />
                                 
@@ -933,9 +933,9 @@ export default function ManagerPanel() {
                                                 padding: '8px',
                                                 borderRadius: '6px',
                                                 border: '1px solid',
-                                                borderColor: settings.topAlert?.type === type ? 'white' : 'transparent',
+                                                borderColor: settings.topAlert?.type === type ? 'var(--focus-ring)' : 'transparent',
                                                 background: type === 'urgent' ? 'rgba(239, 68, 68, 0.2)' : type === 'warning' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(59, 130, 246, 0.2)',
-                                                color: type === 'urgent' ? '#fca5a5' : type === 'warning' ? '#fcd34d' : '#93c5fd',
+                                                color: type === 'urgent' ? 'var(--error)' : type === 'warning' ? 'var(--warning)' : 'var(--info)',
                                                 cursor: 'pointer',
                                                 fontWeight: settings.topAlert?.type === type ? 'bold' : 'normal',
                                                 textTransform: 'capitalize'
@@ -1050,7 +1050,7 @@ export default function ManagerPanel() {
                         </div>
                     )}
 
-                    {vipSyncError && <p role="alert" style={{ color: '#fca5a5' }}>{vipSyncError}</p>}
+                    {vipSyncError && <p role="alert" style={{ color: 'var(--error)' }}>{vipSyncError}</p>}
 
                     <div style={{ marginBottom: '10px' }}>
                         <input
@@ -1159,7 +1159,7 @@ export default function ManagerPanel() {
                                         <button disabled={applyingVipRules || addingVipRule} onClick={() => handleStartEditVipRule(rule)} className="glass-button" style={{ padding: '6px 10px', borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                                             <Pencil size={14} /> Edit
                                         </button>
-                                        <button disabled={applyingVipRules || addingVipRule} onClick={() => handleDeleteVipRule(rule)} className="glass-button" style={{ padding: '6px 10px', borderRadius: '8px', borderColor: 'rgba(239,68,68,0.4)', color: '#fca5a5' }}>
+                                        <button disabled={applyingVipRules || addingVipRule} onClick={() => handleDeleteVipRule(rule)} className="glass-button" style={{ padding: '6px 10px', borderRadius: '8px', borderColor: 'rgba(239,68,68,0.4)', color: 'var(--error)' }}>
                                             Delete
                                         </button>
                                     </div>
@@ -1253,7 +1253,7 @@ export default function ManagerPanel() {
                                     placeholder="https://imgur.com/..."
                                     value={newBanner.imageUrl}
                                     onChange={(e) => setNewBanner({ ...newBanner, imageUrl: e.target.value })}
-                                    style={{ width: '100%', padding: '12px', borderRadius: '8px', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--glass-border)', color: 'white' }}
+                                    style={{ width: '100%', padding: '12px', borderRadius: '8px', background: 'var(--field-bg)', border: '1px solid var(--field-border)', color: 'var(--text-main)' }}
                                 />
                             </div>
                             <div>
@@ -1263,7 +1263,7 @@ export default function ManagerPanel() {
                                     placeholder="Leave empty to show only image"
                                     value={newBanner.title}
                                     onChange={(e) => setNewBanner({ ...newBanner, title: e.target.value })}
-                                    style={{ width: '100%', padding: '12px', borderRadius: '8px', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--glass-border)', color: 'white' }}
+                                    style={{ width: '100%', padding: '12px', borderRadius: '8px', background: 'var(--field-bg)', border: '1px solid var(--field-border)', color: 'var(--text-main)' }}
                                 />
                             </div>
                             <div className="grid-auto-fit">
@@ -1274,7 +1274,7 @@ export default function ManagerPanel() {
                                         placeholder="https://..."
                                         value={newBanner.linkUrl}
                                         onChange={(e) => setNewBanner({ ...newBanner, linkUrl: e.target.value })}
-                                        style={{ width: '100%', padding: '12px', borderRadius: '8px', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--glass-border)', color: 'white' }}
+                                        style={{ width: '100%', padding: '12px', borderRadius: '8px', background: 'var(--field-bg)', border: '1px solid var(--field-border)', color: 'var(--text-main)' }}
                                     />
                                 </div>
                                 <div>
@@ -1283,7 +1283,7 @@ export default function ManagerPanel() {
                                         type="number"
                                         value={newBanner.priority}
                                         onChange={(e) => setNewBanner({ ...newBanner, priority: parseInt(e.target.value) })}
-                                        style={{ width: '100%', padding: '12px', borderRadius: '8px', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--glass-border)', color: 'white' }}
+                                        style={{ width: '100%', padding: '12px', borderRadius: '8px', background: 'var(--field-bg)', border: '1px solid var(--field-border)', color: 'var(--text-main)' }}
                                     />
                                 </div>
                             </div>
@@ -1324,7 +1324,7 @@ export default function ManagerPanel() {
 
                 <div className="grid-auto-fit" style={{ marginBottom: '32px' }}>
                     {banners.map(b => (
-                        <div key={b.id} className="glass-panel" style={{ padding: 0, borderRadius: '12px', overflow: 'hidden', position: 'relative', border: b.isActive ? '1px solid var(--primary)' : '1px solid var(--glass-border)', opacity: b.isActive ? 1 : 0.6 }}>
+                        <div key={b.id} className="glass-panel" style={{ padding: 0, borderRadius: '12px', overflow: 'hidden', position: 'relative', border: b.isActive ? '1px solid var(--primary)' : '1px solid var(--glass-border)' }}>
                             <div style={{ height: '140px', background: '#1f2937', position: 'relative', overflow: 'hidden' }}>
                                 <img
                                     src={b.imageUrl}
@@ -1337,7 +1337,7 @@ export default function ManagerPanel() {
                                     <div style={{ fontWeight: 'bold', fontSize: '16px', marginBottom: '4px' }}>{b.title}</div>
                                     <div style={{ fontSize: '10px', opacity: 0.8 }}>Priority: {b.priority} • {format(b.createdAt, 'MMM d')}</div>
                                 </div>
-                                <div style={{ position: 'absolute', top: '8px', right: '8px', background: b.isActive ? 'var(--success)' : 'var(--text-muted)', color: 'white', padding: '4px 8px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold' }}>
+                                <div style={{ position: 'absolute', top: '8px', right: '8px', background: b.isActive ? 'var(--success-fill)' : 'var(--surface-muted)', color: b.isActive ? 'var(--on-solid)' : 'var(--text-main)', padding: '4px 8px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold' }}>
                                     {b.isActive ? 'LIVE' : 'HIDDEN'}
                                 </div>
                             </div>
@@ -1393,14 +1393,13 @@ export default function ManagerPanel() {
                             border: '1px solid var(--glass-border)',
                             color: 'var(--text-main)',
                             fontSize: '16px',
-                            outline: 'none'
                         }}
                     />
                 </div>
 
                 <div className="glass-panel" style={{ maxHeight: '400px', overflowY: 'auto', overflowX: 'auto', padding: 0, borderRadius: '16px' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
-                        <thead style={{ background: 'rgba(255,255,255,0.05)', position: 'sticky', top: 0, backdropFilter: 'blur(10px)' }}>
+                        <thead style={{ background: 'var(--surface-raised)', position: 'sticky', top: 0, backdropFilter: 'blur(10px)' }}>
                             <tr>
                                 <th style={{ padding: '12px', textAlign: 'left' }}>Room</th>
                                 <th style={{ padding: '12px', textAlign: 'left' }}>Name</th>
@@ -1422,7 +1421,7 @@ export default function ManagerPanel() {
                                         <td style={{ padding: '12px' }}>{s.name}</td>
                                         <td style={{ padding: '12px', fontFamily: 'monospace', letterSpacing: '0.5px' }}>{s.pin || '---'}</td>
                                         <td style={{ padding: '12px', textAlign: 'right' }}>
-                                            <button onClick={() => handleEditStudent(s)} style={{ marginRight: '8px', cursor: 'pointer', background: 'none', border: 'none', color: 'var(--primary)' }}>Edit</button>
+                                            <button onClick={() => handleEditStudent(s)} style={{ marginRight: '8px', cursor: 'pointer', background: 'none', border: 'none', color: 'var(--primary-text)' }}>Edit</button>
                                             <button onClick={() => handleDeleteStudent(s)} style={{ cursor: 'pointer', background: 'none', border: 'none', color: 'var(--error)' }}>Delete</button>
                                         </td>
                                     </tr>
@@ -1455,7 +1454,6 @@ export default function ManagerPanel() {
                             border: '1px solid var(--glass-border)',
                             background: 'var(--glass-bg)',
                             color: 'var(--text-main)',
-                            outline: 'none',
                             width: '100%',
                             maxWidth: '250px'
                         }}
@@ -1591,8 +1589,8 @@ export default function ManagerPanel() {
                                             borderRadius: '18px',
                                             border: hasReply ? '1px solid rgba(16, 185, 129, 0.24)' : `1px solid ${meta.border}`,
                                             background: hasReply
-                                                ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(15, 23, 42, 0.28) 100%)'
-                                                : 'linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(15, 23, 42, 0.26) 100%)'
+                                                ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.12), transparent), var(--glass-bg)'
+                                                : 'var(--glass-bg)'
                                         }}
                                     >
                                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '14px' }}>
@@ -1644,7 +1642,7 @@ export default function ManagerPanel() {
                                                         borderRadius: '999px',
                                                         fontSize: '12px',
                                                         fontWeight: 700,
-                                                        color: hasReply ? '#6ee7b7' : '#fbbf24',
+                                                        color: hasReply ? 'var(--success)' : 'var(--warning)',
                                                         background: hasReply ? 'rgba(16, 185, 129, 0.16)' : 'rgba(245, 158, 11, 0.16)',
                                                         border: hasReply ? '1px solid rgba(16, 185, 129, 0.2)' : '1px solid rgba(245, 158, 11, 0.2)'
                                                     }}
@@ -1662,8 +1660,8 @@ export default function ManagerPanel() {
                                             style={{
                                                 padding: '14px 16px',
                                                 borderRadius: '14px',
-                                                background: 'rgba(255,255,255,0.04)',
-                                                border: '1px solid rgba(255,255,255,0.06)',
+                                                background: 'var(--glass-bg)',
+                                                border: '1px solid var(--glass-border)',
                                                 color: 'var(--text-main)',
                                                 lineHeight: 1.6,
                                                 whiteSpace: 'pre-wrap'
@@ -1683,15 +1681,15 @@ export default function ManagerPanel() {
                                                 }}
                                             >
                                                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#a7f3d0', fontWeight: 700 }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--success)', fontWeight: 700 }}>
                                                         <Reply size={16} />
                                                         Current reply
                                                     </div>
-                                                    <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.72)' }}>
+                                                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                                                         {format(feedback.adminReply!.repliedAt, 'MMM d, HH:mm')}
                                                     </div>
                                                 </div>
-                                                <div style={{ color: 'white', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
+                                                <div style={{ color: 'var(--text-main)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
                                                     {feedback.adminReply?.text}
                                                 </div>
                                             </div>
@@ -1707,10 +1705,9 @@ export default function ManagerPanel() {
                                                     minHeight: '92px',
                                                     borderRadius: '14px',
                                                     padding: '14px 16px',
-                                                    background: 'rgba(0,0,0,0.18)',
-                                                    border: '1px solid rgba(255,255,255,0.08)',
-                                                    color: 'white',
-                                                    outline: 'none',
+                                                    background: 'var(--field-bg)',
+                                                    border: '1px solid var(--field-border)',
+                                                    color: 'var(--text-main)',
                                                     resize: 'vertical',
                                                     boxSizing: 'border-box',
                                                     lineHeight: 1.5

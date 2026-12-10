@@ -77,6 +77,7 @@ export function useAdminDialog() {
 
                 {dialog.mode === 'prompt' && (
                     <input
+                        className="form-control"
                         type={dialog.inputType || 'text'}
                         value={inputValue}
                         onChange={(e) => setInputValue(e.target.value)}
@@ -86,11 +87,7 @@ export function useAdminDialog() {
                             marginTop: '18px',
                             width: '100%',
                             padding: '12px',
-                            borderRadius: '10px',
-                            background: 'rgba(0,0,0,0.2)',
-                            border: '1px solid var(--glass-border)',
-                            color: 'var(--text-main)',
-                            outline: 'none'
+                            borderRadius: '10px'
                         }}
                     />
                 )}
@@ -107,7 +104,7 @@ export function useAdminDialog() {
                             padding: '10px 16px',
                             borderRadius: '10px',
                             ...(dialog.isDanger
-                                ? { background: 'rgba(239, 68, 68, 0.16)', border: '1px solid rgba(239, 68, 68, 0.45)', color: '#fca5a5' }
+                                ? { background: 'rgba(239, 68, 68, 0.16)', border: '1px solid rgba(239, 68, 68, 0.45)', color: 'var(--error)' }
                                 : {})
                         }}
                         onClick={() => closeWithValue(dialog.mode === 'prompt' ? inputValue : true)}

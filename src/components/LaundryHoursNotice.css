@@ -6,11 +6,11 @@
     overflow: hidden;
     margin: auto;
     padding: 27px;
-    border: 1px solid #484d76;
+    border: 1px solid var(--glass-border);
     border-radius: 24px;
-    color: #f6f6ff;
-    background: radial-gradient(ellipse at 8% 0%, #29264f, transparent 59%), #191e38;
-    box-shadow: 0 20px 60px #050719b0, 0 1px 0 #8e80e045 inset;
+    color: var(--text-main);
+    background: radial-gradient(ellipse at 8% 0%, rgba(139, 92, 246, 0.12), transparent 59%), var(--surface-raised);
+    box-shadow: 0 20px 60px var(--dialog-shadow), 0 1px 0 #8e80e045 inset;
 }
 
 .laundry-hours-notice[open] {
@@ -20,7 +20,7 @@
 }
 
 .laundry-hours-notice::backdrop {
-    background: #060819ae;
+    background: var(--overlay-bg);
     backdrop-filter: blur(5px);
 }
 
@@ -39,7 +39,7 @@ body:has(.laundry-hours-notice[open]) { overflow: hidden; }
     width: 45px;
     height: 45px;
     margin-bottom: 16px;
-    border: 1px solid #645b9b;
+    border: 1px solid var(--glass-border);
     border-radius: 13px;
     background: #8b7bf626;
 }
@@ -52,7 +52,7 @@ body:has(.laundry-hours-notice[open]) { overflow: hidden; }
     width: 17px;
     height: 17px;
     border-radius: 50%;
-    box-shadow: -4px 5px 0 0 #c5b8ff;
+    box-shadow: -4px 5px 0 0 var(--violet);
     transform: rotate(-14deg);
 }
 
@@ -64,8 +64,8 @@ body:has(.laundry-hours-notice[open]) { overflow: hidden; }
     width: 3px;
     height: 3px;
     border-radius: 50%;
-    background: #e6ddff;
-    box-shadow: 4px 5px 0 #a99aee;
+    background: var(--violet);
+    box-shadow: 4px 5px 0 var(--primary-text);
 }
 
 .laundry-hours-notice h2 {
@@ -80,14 +80,14 @@ body:has(.laundry-hours-notice[open]) { overflow: hidden; }
     margin: 8px 0 18px;
     font-size: 14px;
     line-height: 1.5;
-    color: #c3c8e6;
+    color: var(--text-muted);
 }
 
 .laundry-hours-notice__hours {
     margin: 0;
-    border: 1px solid #3b4269;
+    border: 1px solid var(--glass-border);
     border-radius: 13px;
-    background: #0e13275c;
+    background: var(--field-bg);
     overflow: hidden;
 }
 
@@ -99,8 +99,8 @@ body:has(.laundry-hours-notice[open]) { overflow: hidden; }
     padding: 11px 13px;
 }
 
-.laundry-hours-notice__hours div + div { border-top: 1px solid #3b4269; }
-.laundry-hours-notice__hours dt { color: #d0d5ef; font-size: 13px; }
+.laundry-hours-notice__hours div + div { border-top: 1px solid var(--glass-border); }
+.laundry-hours-notice__hours dt { color: var(--text-muted); font-size: 13px; }
 
 .laundry-hours-notice__hours dd {
     margin: 0;
@@ -113,7 +113,7 @@ body:has(.laundry-hours-notice[open]) { overflow: hidden; }
 .laundry-hours-notice__availability {
     margin: 17px 0 13px;
     padding: 13px;
-    border: 1px solid #4f475d;
+    border: 1px solid rgba(245, 158, 11, 0.26);
     border-radius: 13px;
     background: #eab26b0a;
 }
@@ -122,7 +122,7 @@ body:has(.laundry-hours-notice[open]) { overflow: hidden; }
     display: flex;
     align-items: baseline;
     gap: 8px;
-    color: #f5d7aa;
+    color: var(--warning);
     font-size: 14px;
 }
 
@@ -131,13 +131,13 @@ body:has(.laundry-hours-notice[open]) { overflow: hidden; }
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #f1ba78;
+    background: var(--warning);
     flex: 0 0 7px;
 }
 
 .laundry-hours-notice__availability p,
 .laundry-hours-notice__thanks {
-    color: #d5d9f0;
+    color: var(--text-muted);
     font-size: 14px;
     line-height: 1.48;
 }
@@ -150,17 +150,17 @@ body:has(.laundry-hours-notice[open]) { overflow: hidden; }
     width: 100%;
     min-height: 45px;
     margin-top: 18px;
-    border: 1px solid #a096fc;
+    border: 1px solid var(--primary);
     border-radius: 11px;
-    background: #6956df;
-    color: #fff;
+    background: var(--primary);
+    color: var(--on-solid);
     font: inherit;
     font-weight: 700;
     cursor: pointer;
 }
 
-.laundry-hours-notice__dismiss:hover { background: #6e5de2; }
-.laundry-hours-notice__dismiss:focus-visible { outline: 2px solid #c8bfff; outline-offset: 3px; }
+.laundry-hours-notice__dismiss:hover { background: var(--primary-hover); }
+.laundry-hours-notice__dismiss:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 
 @keyframes laundry-notice-in {
     from { opacity: 0; transform: translateY(8px) scale(.985); }

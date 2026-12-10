@@ -253,14 +253,14 @@ export default function HostelAdminDashboard() {
                     }}
                 >
                     <div style={{ background: 'rgba(59, 130, 246, 0.1)', padding: '20px', borderRadius: '50%' }}>
-                        <Printer size={40} color="#3b82f6" />
+                        <Printer size={40} color="var(--info)" />
                     </div>
                     <div>
                         <h3 style={{ margin: '0 0 8px' }}>{t.printSchedule}</h3>
                         <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
                             {t.printScheduleDesc}
                         </p>
-                        <div style={{ marginTop: '16px', color: '#3b82f6', fontSize: '14px', fontWeight: 600 }}>{t.open}</div>
+                        <div style={{ marginTop: '16px', color: 'var(--info)', fontSize: '14px', fontWeight: 600 }}>{t.open}</div>
                     </div>
                 </button>
 
@@ -280,14 +280,14 @@ export default function HostelAdminDashboard() {
                     }}
                 >
                     <div style={{ background: 'rgba(16, 185, 129, 0.1)', padding: '20px', borderRadius: '50%' }}>
-                        <Users size={40} color="#10b981" />
+                        <Users size={40} color="var(--success)" />
                     </div>
                     <div>
                         <h3 style={{ margin: '0 0 8px' }}>{t.printCodes}</h3>
                         <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
                             {t.printCodesDesc}
                         </p>
-                        <div style={{ marginTop: '16px', color: '#10b981', fontSize: '14px', fontWeight: 600 }}>{t.open}</div>
+                        <div style={{ marginTop: '16px', color: 'var(--success)', fontSize: '14px', fontWeight: 600 }}>{t.open}</div>
                     </div>
                 </button>
             </div>
@@ -306,6 +306,7 @@ export default function HostelAdminDashboard() {
 
                 <div style={{ marginBottom: '16px' }}>
                     <input
+                        className="form-control"
                         type="text"
                         placeholder={t.searchPlaceholder}
                         value={searchTerm}
@@ -314,11 +315,7 @@ export default function HostelAdminDashboard() {
                             width: '100%',
                             padding: '12px',
                             borderRadius: '12px',
-                            background: 'var(--glass-bg)',
-                            border: '1px solid var(--glass-border)',
-                            color: 'var(--text-main)',
-                            fontSize: '16px',
-                            outline: 'none'
+                            fontSize: '16px'
                         }}
                     />
                 </div>
@@ -342,7 +339,7 @@ export default function HostelAdminDashboard() {
                                     <td style={{ padding: '12px', textAlign: 'right' }}>
                                         <button
                                             onClick={() => handleEditStudent(s)}
-                                            style={{ marginRight: '8px', cursor: 'pointer', background: 'none', border: 'none', color: 'var(--primary)' }}
+                                            style={{ marginRight: '8px', cursor: 'pointer', background: 'none', border: 'none', color: 'var(--primary-text)' }}
                                         >
                                             {t.edit}
                                         </button>
@@ -371,7 +368,7 @@ export default function HostelAdminDashboard() {
                 </div>
             </section>
 
-            <div style={{ marginTop: '40px', textAlign: 'center', opacity: 0.5, fontSize: '12px' }}>
+            <div style={{ marginTop: '40px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
                 {t.restricted}
             </div>
             {dialogNode}

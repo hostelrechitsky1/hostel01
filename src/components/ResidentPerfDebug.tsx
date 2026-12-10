@@ -65,7 +65,7 @@ export function ResidentPerfDebug() {
                     padding: expanded ? '14px' : '10px 12px',
                     borderRadius: expanded ? '18px' : '999px',
                     border: '1px solid rgba(129, 140, 248, 0.18)',
-                    background: 'linear-gradient(180deg, rgba(15, 23, 42, 0.94) 0%, rgba(17, 24, 39, 0.92) 100%)',
+                    background: 'var(--floating-bar-bg)',
                     boxShadow: '0 18px 40px rgba(2, 6, 23, 0.34)'
                 }}
             >
@@ -81,7 +81,7 @@ export function ResidentPerfDebug() {
                             padding: expanded ? '0' : '0',
                             background: 'transparent',
                             border: 'none',
-                            color: 'white',
+                            color: 'var(--text-main)',
                             cursor: 'pointer'
                         }}
                     >
@@ -94,16 +94,16 @@ export function ResidentPerfDebug() {
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 background: 'rgba(99, 102, 241, 0.18)',
-                                color: '#c4b5fd',
+                                color: 'var(--violet)',
                                 flexShrink: 0
                             }}
                         >
                             <Activity size={16} />
                         </span>
                         <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0 }}>
-                            <span style={{ fontSize: '13px', fontWeight: 700, color: 'white' }}>Resident Perf</span>
+                            <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>Resident Perf</span>
                             {latestMetrics[0] && (
-                                <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.6)' }}>
+                                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                                     {formatMetricLabel(latestMetrics[0].name)} {latestMetrics[0].duration}ms
                                 </span>
                             )}
@@ -138,7 +138,7 @@ export function ResidentPerfDebug() {
                 {expanded && (
                     <div style={{ display: 'grid', gap: '10px', marginTop: '12px' }}>
                         {latestMetrics.length === 0 ? (
-                            <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.64)' }}>
+                            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                                 No resident performance timings captured yet.
                             </div>
                         ) : (
@@ -152,21 +152,21 @@ export function ResidentPerfDebug() {
                                         gap: '12px',
                                         padding: '10px 12px',
                                         borderRadius: '14px',
-                                        background: 'rgba(255,255,255,0.04)',
-                                        border: '1px solid rgba(255,255,255,0.05)'
+                                        background: 'var(--glass-bg)',
+                                        border: '1px solid var(--glass-border)'
                                     }}
                                 >
                                     <div style={{ minWidth: 0 }}>
-                                        <div style={{ fontSize: '12px', color: 'white', fontWeight: 600, textTransform: 'capitalize' }}>
+                                        <div style={{ fontSize: '12px', color: 'var(--text-main)', fontWeight: 600, textTransform: 'capitalize' }}>
                                             {formatMetricLabel(metric.name)}
                                         </div>
                                         {metric.meta && Object.keys(metric.meta).length > 0 && (
-                                            <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.52)', marginTop: '4px' }}>
+                                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
                                                 {Object.entries(metric.meta).map(([key, value]) => `${key}:${String(value)}`).join(' • ')}
                                             </div>
                                         )}
                                     </div>
-                                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#c4b5fd', flexShrink: 0 }}>
+                                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--violet)', flexShrink: 0 }}>
                                         {metric.duration}ms
                                     </div>
                                 </div>

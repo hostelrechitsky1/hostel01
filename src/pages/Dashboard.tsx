@@ -899,13 +899,13 @@ export default function Dashboard() {
 
         if (state === 'maintenance') {
             const isMaintenanceDay = machine.status !== 'maintenance' && getBelarusWeekday(getBelarusDate(bookingClock)) === maintenanceDay;
-            return { state, label: isMaintenanceDay ? t.maintenanceDay : t.underMaintenance, color: '#ef4444' };
+            return { state, label: isMaintenanceDay ? t.maintenanceDay : t.underMaintenance, color: 'var(--error)' };
         }
 
-        if (state === 'occupied') return { state, label: t.inUse, color: '#f59e0b' };
-        if (state === 'closed') return { state, label: t.closedForToday, color: '#ef4444' };
+        if (state === 'occupied') return { state, label: t.inUse, color: 'var(--warning)' };
+        if (state === 'closed') return { state, label: t.closedForToday, color: 'var(--error)' };
 
-        return { state, label: t.readyToUse, color: '#10b981' };
+        return { state, label: t.readyToUse, color: 'var(--success)' };
     };
 
 
@@ -1196,8 +1196,8 @@ export default function Dashboard() {
     const topAlertIconColor = topAlertType === 'urgent'
         ? 'var(--error)'
         : topAlertType === 'warning'
-            ? '#d97706'
-            : 'var(--primary)';
+            ? 'var(--warning)'
+            : 'var(--info)';
 
     return (
         <div className="container">
@@ -1213,7 +1213,7 @@ export default function Dashboard() {
                         right: 0,
                         zIndex: 100,
                         padding: '12px 16px',
-                        background: topAlertBackground,
+                        background: `linear-gradient(${topAlertBackground}, ${topAlertBackground}), var(--surface-raised)`,
                         backdropFilter: 'blur(12px)',
                         WebkitBackdropFilter: 'blur(12px)',
                         display: 'flex',
@@ -1444,11 +1444,10 @@ export default function Dashboard() {
                                                                 minWidth: 0,
                                                                 boxSizing: 'border-box',
                                                                 borderRadius: '12px',
-                                                                border: '1px solid var(--glass-border)',
-                                                                background: 'rgba(15, 23, 42, 0.42)',
+                                                                border: '1px solid var(--field-border)',
+                                                                background: 'var(--field-bg)',
                                                                 color: 'var(--text-main)',
                                                                 padding: '11px 12px',
-                                                                outline: 'none'
                                                             }}
                                                         />
                                                     </label>
@@ -1466,11 +1465,10 @@ export default function Dashboard() {
                                                                 minWidth: 0,
                                                                 boxSizing: 'border-box',
                                                                 borderRadius: '12px',
-                                                                border: '1px solid var(--glass-border)',
-                                                                background: 'rgba(15, 23, 42, 0.42)',
+                                                                border: '1px solid var(--field-border)',
+                                                                background: 'var(--field-bg)',
                                                                 color: 'var(--text-main)',
                                                                 padding: '11px 12px',
-                                                                outline: 'none',
                                                                 textAlign: 'center',
                                                                 letterSpacing: '0.1em'
                                                             }}
@@ -1494,7 +1492,7 @@ export default function Dashboard() {
                                                 </button>
 
                                                 {accountLookupError && (
-                                                    <div style={{ fontSize: '12px', color: accountLookupCandidates.length > 0 ? 'var(--text-muted)' : '#fca5a5' }}>
+                                                    <div style={{ fontSize: '12px', color: accountLookupCandidates.length > 0 ? 'var(--text-muted)' : 'var(--error)' }}>
                                                         {accountLookupError}
                                                     </div>
                                                 )}
@@ -1652,9 +1650,9 @@ export default function Dashboard() {
                             padding: '11px 24px',
                             borderRadius: '12px',
                             background: isSystemClosed
-                                ? 'var(--error)'
+                                ? 'var(--error-fill)'
                                 : hasBookedForReleasedWeek
-                                    ? 'var(--resident-ready-green)'
+                                    ? 'var(--success-fill)'
                                     : 'var(--primary)',
                             boxShadow: isSystemClosed
                                 ? '0 0 15px rgba(239, 68, 68, 0.3)'
@@ -1666,7 +1664,6 @@ export default function Dashboard() {
                             fontSize: '14px',
                             fontWeight: 700,
                             border: 'none',
-                            color: 'white',
                             cursor: 'pointer',
                             transition: 'all 0.2s ease'
                         }}
@@ -1738,7 +1735,7 @@ export default function Dashboard() {
                                             position: 'absolute', inset: 0, borderRadius: '14px',
                                             background: 'var(--primary)', opacity: 0.25, zIndex: 0
                                         }}></div>
-                                        <Activity size={24} color="var(--primary)" style={{ zIndex: 1 }} />
+                                        <Activity size={24} color="var(--primary-text)" style={{ zIndex: 1 }} />
                                     </div>
                                     <div>
                                         <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '2px' }}>{t.systemStatus}</div>

@@ -260,7 +260,6 @@ export default function DashboardFeedback({ isRussian = false }: { isRussian?: b
                             borderRadius: '12px',
                             padding: '0 14px',
                             color: 'var(--text-main)',
-                            outline: 'none',
                             fontSize: '14px'
                         }}
                     />
@@ -277,7 +276,7 @@ export default function DashboardFeedback({ isRussian = false }: { isRussian?: b
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            background: 'linear-gradient(135deg, var(--primary) 0%, #8b5cf6 100%)',
+                            background: 'linear-gradient(135deg, var(--primary) 0%, #6d28d9 100%)',
                             boxShadow: '0 8px 20px var(--primary-glow)',
                             opacity: loading || !text.trim() ? 0.72 : 1
                         }}
@@ -321,7 +320,7 @@ export default function DashboardFeedback({ isRussian = false }: { isRussian?: b
                                                 boxShadow: '0 8px 18px rgba(79, 70, 229, 0.14)'
                                             }}
                                         >
-                                            <Reply size={18} color="var(--primary)" />
+                                            <Reply size={18} color="var(--primary-text)" />
                                         </div>
                                         <div>
                                             <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{t.hostelTeam}</div>
@@ -334,7 +333,7 @@ export default function DashboardFeedback({ isRussian = false }: { isRussian?: b
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                         <span style={{
                                             padding: '6px 10px', borderRadius: '999px', fontSize: '12px',
-                                            color: 'var(--primary)', background: 'rgba(99, 102, 241, 0.1)',
+                                            color: 'var(--primary-text)', background: 'rgba(99, 102, 241, 0.1)',
                                             border: '1px solid rgba(99, 102, 241, 0.16)'
                                         }}>
                                             {formatBelarusCompactTimestamp(new Date(feedback.adminReply!.repliedAt), dateLocale)}

@@ -35,7 +35,7 @@ export default function HostelAdminLogin() {
                     background: 'rgba(59, 130, 246, 0.2)', width: '64px', height: '64px', borderRadius: '50%',
                     display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px'
                 }}>
-                    <Shield size={32} color="#3b82f6" />
+                    <Shield size={32} color="var(--info)" />
                 </div>
 
                 <h2 style={{ marginBottom: '8px' }}>Staff Access</h2>
@@ -43,15 +43,16 @@ export default function HostelAdminLogin() {
 
                 <form onSubmit={handleLogin}>
                     <div style={{ marginBottom: '24px' }}>
-                        <div className="input-group">
-                            <KeyRound size={20} color="var(--text-muted)" />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <KeyRound size={20} color="var(--text-muted)" aria-hidden="true" style={{ flexShrink: 0 }} />
                             <input
+                                className="form-control"
                                 type="password"
                                 value={pin}
                                 onChange={(e) => setPin(e.target.value)}
                                 onFocus={preloadManagerRoutes}
                                 placeholder="Enter PIN"
-                                style={{ fontSize: '24px', letterSpacing: '8px', textAlign: 'center', fontFamily: 'monospace' }}
+                                style={{ width: '100%', minWidth: 0, padding: '12px', borderRadius: '8px', letterSpacing: '8px', textAlign: 'center', fontFamily: 'monospace' }}
                                 maxLength={4}
                                 autoFocus
                             />

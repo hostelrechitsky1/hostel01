@@ -250,7 +250,7 @@ export default function DashboardBookingSummary({
                                     </div>
                                     <div style={{
                                         background: 'var(--resident-ready-green-soft)',
-                                        color: 'var(--resident-ready-green)',
+                                        color: 'var(--success)',
                                         border: '1px solid var(--resident-ready-green-border)',
                                         padding: '4px 10px',
                                         borderRadius: '12px',
@@ -298,7 +298,7 @@ export default function DashboardBookingSummary({
                                                 padding: '10px',
                                                 borderRadius: '12px'
                                             }}>
-                                                <Calendar size={18} color="var(--primary)" />
+                                                <Calendar size={18} color="var(--primary-text)" />
                                             </div>
                                             <div>
                                                 <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '2px' }}>
@@ -491,7 +491,7 @@ export default function DashboardBookingSummary({
                                                 display: 'flex',
                                                 alignItems: 'center',
                                                 justifyContent: 'center',
-                                                color: '#a855f7',
+                                                color: 'var(--violet)',
                                                 flexShrink: 0
                                             }}>
                                                 <History size={24} />

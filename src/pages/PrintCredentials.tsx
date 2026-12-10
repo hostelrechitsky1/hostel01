@@ -97,35 +97,35 @@ export default function PrintCredentials() {
                 </button>
             </div>
 
-            <div className="print-content">
-                <div style={{ textAlign: 'center', marginBottom: '32px', borderBottom: '2px solid black', paddingBottom: '16px' }}>
+            <div className="print-content credentials-preview">
+                <div style={{ textAlign: 'center', marginBottom: '32px', borderBottom: '2px solid var(--print-rule)', paddingBottom: '16px' }}>
                     <h1 style={{ margin: 0, fontSize: '24px' }}>{t.title}</h1>
                     <p style={{ margin: '8px 0 0 0', fontSize: '16px' }}>{t.subtitle}</p>
-                    <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#666' }}>{t.confidential}</p>
+                    <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: 'var(--print-muted)' }}>{t.confidential}</p>
                 </div>
 
                 <div style={{ columnCount: 2, columnGap: '24px' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px', breakInside: 'auto' }}>
                         <thead>
-                            <tr style={{ background: '#f3f4f6' }}>
-                                <th style={{ padding: '8px', border: '1px solid #ddd', textAlign: 'left' }}>{t.room}</th>
-                                <th style={{ padding: '8px', border: '1px solid #ddd', textAlign: 'center' }}>{t.pinCode}</th>
-                                <th style={{ padding: '8px', border: '1px solid #ddd', textAlign: 'center' }}>{t.residents}</th>
+                            <tr style={{ background: 'var(--print-striped)' }}>
+                                <th style={{ padding: '8px', border: '1px solid var(--print-rule)', textAlign: 'left' }}>{t.room}</th>
+                                <th style={{ padding: '8px', border: '1px solid var(--print-rule)', textAlign: 'center' }}>{t.pinCode}</th>
+                                <th style={{ padding: '8px', border: '1px solid var(--print-rule)', textAlign: 'center' }}>{t.residents}</th>
                             </tr>
                         </thead>
                         <tbody>
                             {sortedRooms.map(([room, data]) => (
                                 <tr key={room} style={{ breakInside: 'avoid' }}>
-                                    <td style={{ padding: '8px', border: '1px solid #ddd', fontWeight: 'bold' }}>{room}</td>
-                                    <td style={{ padding: '8px', border: '1px solid #ddd', textAlign: 'center', fontFamily: 'monospace', fontSize: '16px' }}>{data.pin}</td>
-                                    <td style={{ padding: '8px', border: '1px solid #ddd', textAlign: 'center', color: '#666' }}>{data.count}</td>
+                                    <td style={{ padding: '8px', border: '1px solid var(--print-rule)', fontWeight: 'bold' }}>{room}</td>
+                                    <td style={{ padding: '8px', border: '1px solid var(--print-rule)', textAlign: 'center', fontFamily: 'monospace', fontSize: '16px' }}>{data.pin}</td>
+                                    <td style={{ padding: '8px', border: '1px solid var(--print-rule)', textAlign: 'center', color: 'var(--print-muted)' }}>{data.count}</td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 </div>
 
-                <div style={{ marginTop: '40px', fontSize: '12px', color: '#666', textAlign: 'center', borderTop: '1px solid #eee', paddingTop: '16px' }}>
+                <div style={{ marginTop: '40px', fontSize: '12px', color: 'var(--print-muted)', textAlign: 'center', borderTop: '1px solid var(--print-rule)', paddingTop: '16px' }}>
                     {t.howTo}
                 </div>
             </div>

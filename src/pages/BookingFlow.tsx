@@ -712,7 +712,7 @@ export default function BookingFlow() {
                         marginBottom: '24px',
                         border: isOpenStatusView ? '1px solid rgba(16, 185, 129, 0.24)' : '1px solid rgba(239, 68, 68, 0.2)'
                     }}>
-                    {isOpenStatusView ? <Activity size={48} color="var(--success)" /> : <AlertCircle size={48} color="#ef4444" />}
+                    {isOpenStatusView ? <Activity size={48} color="var(--success)" /> : <AlertCircle size={48} color="var(--error)" />}
                 </div>
 
                 <h2 style={{ fontSize: '28px', marginBottom: '12px', fontWeight: 700 }}>
@@ -776,7 +776,7 @@ export default function BookingFlow() {
                                         style={{
                                             fontSize: '32px',
                                             fontWeight: 800,
-                                            color: 'var(--primary)',
+                                            color: 'var(--primary-text)',
                                             lineHeight: 1,
                                             fontVariantNumeric: 'tabular-nums',
                                         }}
@@ -894,13 +894,12 @@ export default function BookingFlow() {
                                     borderRadius: '16px',
                                     background: isSelected ? 'var(--primary)' : 'var(--glass-bg)',
                                     border: isSelected ? 'none' : '1px solid var(--glass-border)',
-                                    color: isSelected ? 'white' : 'var(--text-muted)',
+                                    color: isSelected ? 'var(--on-solid)' : 'var(--text-main)',
                                     cursor: 'pointer',
-                                    textAlign: 'center',
-                                    opacity: isDateMaintenance ? 0.7 : 1
+                                    textAlign: 'center'
                                 }}
                             >
-                                <div style={{ fontSize: '12px', marginBottom: '4px', color: isDateMaintenance ? '#ef4444' : 'inherit' }}>
+                                <div style={{ fontSize: '12px', marginBottom: '4px', color: isDateMaintenance && !isSelected ? 'var(--error)' : 'inherit' }}>
                                     {formatBelarusWeekdayLabel(date).slice(0, 3)}
                                 </div>
                                 <div style={{ fontSize: '20px', fontWeight: 700 }}>{formatBelarusMonthDayLabel(date).split(' ')[1]}</div>
@@ -985,7 +984,7 @@ export default function BookingFlow() {
             {timeSlots.length === 0 ? (
                 <div className="glass-panel" style={{ padding: '40px', textAlign: 'center', borderRadius: '24px' }}>
                     <div style={{ background: 'rgba(239, 68, 68, 0.2)', width: '60px', height: '60px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
-                        <AlertCircle size={32} color="#ef4444" />
+                        <AlertCircle size={32} color="var(--error)" />
                     </div>
                     <h3>No slots available</h3>
                     <p style={{ color: 'var(--text-muted)' }}>The current slot duration does not fit this day’s hours.</p>
@@ -1021,17 +1020,16 @@ export default function BookingFlow() {
                                         justifyContent: 'space-between',
                                         alignItems: 'center',
                                         textAlign: 'left',
-                                        opacity: (isFull || isPassed) ? 0.5 : 1,
-                                        border: selectedSlot === time ? '1px solid var(--primary)' : '1px solid var(--glass-border)',
+                                        border: selectedSlot === time ? '1px solid var(--primary-text)' : '1px solid var(--glass-border)',
                                         cursor: (isFull || isPassed) ? 'not-allowed' : 'pointer'
                                     }}
                                 >
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                        <Clock size={20} color={selectedSlot === time ? 'var(--primary)' : 'var(--text-muted)'} />
+                                        <Clock size={20} color={selectedSlot === time ? 'var(--primary-text)' : 'var(--text-muted)'} />
                                         <span style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-main)', textDecoration: isPassed ? 'line-through' : 'none' }}>{time}</span>
                                     </div>
                                     <div style={{ textAlign: 'right' }}>
-                                        <div style={{ fontSize: '14px', color: isFull ? 'var(--error)' : 'var(--success)', fontWeight: 600 }}>
+                                        <div style={{ fontSize: '14px', color: isPassed ? 'var(--text-muted)' : isFull ? 'var(--error)' : 'var(--success)', fontWeight: 600 }}>
                                             {isPassed ? 'Passed' : isFull ? 'Full' : 'Open'}
                                         </div>
                                         <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -1050,6 +1048,7 @@ export default function BookingFlow() {
                                                 && pendingBooking.machineId === m.id;
                                             const isBooked = Boolean(bookingForMachine) || isPendingBooking;
                                             const isBookedByUser = bookingForMachine?.studentId === user?.id || isPendingBooking;
+                                            const isSelected = !isBooked && selectedMachine?.id === m.id;
                                             return (
                                                 <button
                                                     key={m.id}
@@ -1070,11 +1069,10 @@ export default function BookingFlow() {
                                                         borderRadius: '12px',
                                                         background: isBooked
                                                             ? 'var(--glass-bg)'
-                                                            : selectedMachine?.id === m.id ? 'var(--primary)' : 'var(--glass-button-bg)',
+                                                            : isSelected ? 'var(--primary)' : 'var(--glass-button-bg)',
                                                         border: isBookedByUser ? '1px solid rgba(16, 185, 129, 0.5)' : isBooked ? '1px solid var(--glass-border)' : 'none',
-                                                        color: isBookedByUser ? '#a7f3d0' : isBooked ? 'var(--text-muted)' : 'var(--text-main)',
+                                                        color: isSelected ? 'var(--on-solid)' : isBookedByUser ? 'var(--success)' : isBooked ? 'var(--text-muted)' : 'var(--text-main)',
                                                         cursor: isBooked ? 'not-allowed' : 'pointer',
-                                                        opacity: isBooked ? 0.75 : 1,
                                                         position: 'relative'
                                                     }}
                                                 >
@@ -1119,7 +1117,7 @@ export default function BookingFlow() {
                                             gap: '10px',
                                             background: 'linear-gradient(135deg, rgba(124, 124, 255, 0.16) 0%, rgba(59, 130, 246, 0.1) 100%)',
                                             border: '1px solid rgba(129, 140, 248, 0.18)',
-                                            color: 'rgba(255,255,255,0.9)'
+                                            color: 'var(--text-main)'
                                         }}
                                     >
                                         <ActionSpinner size={18} tone="primary" />
@@ -1190,7 +1188,7 @@ export default function BookingFlow() {
                                     <svg viewBox="0 0 50 50" width="40" height="40">
                                         <path
                                             fill="none"
-                                            stroke="#10b981"
+                                            stroke="var(--success)"
                                             strokeWidth="5"
                                             d="M 14.1 27.2 l 7.1 7.2 16.7-16.8"
                                             strokeLinecap="round"
