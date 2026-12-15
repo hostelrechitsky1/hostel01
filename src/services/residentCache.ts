@@ -6,7 +6,7 @@ const CACHE_PREFIX = `hostel-cache:${RESIDENT_CACHE_VERSION}`;
 
 export const CACHE_MAX_AGE_MS = {
     banners: 10 * 60 * 1000,
-    bookingsByWeek: 2 * 60 * 1000,
+    bookingsByWeek: 5 * 60 * 1000,
     machines: 5 * 60 * 1000,
     recentFeedbacks: 2 * 60 * 1000,
     recentStudentBookings: 5 * 60 * 1000,
@@ -66,6 +66,29 @@ export const readResidentCache = <T>(key: string, maxAgeMs: number): T | undefin
         }
 
         runtimeCache.set(key, parsed as CacheRecord<unknown>);
+        return parsed.value;
+    } catch {
+        return undefined;
+    }
+};
+
+export const readStaleResidentCache = <T>(key: string, maxStaleAgeMs = 7 * 24 * 60 * 60 * 1000): T | undefined => {
+    const now = Date.now();
+    const inMemory = runtimeCache.get(key) as CacheRecord<T> | undefined;
+    if (inMemory && now - inMemory.savedAt <= maxStaleAgeMs) {
+        return inMemory.value;
+    }
+
+    if (!canUseStorage()) return undefined;
+
+    try {
+        const raw = window.localStorage.getItem(getStorageKey(key));
+        if (!raw) return undefined;
+
+        const parsed = JSON.parse(raw) as CacheRecord<T>;
+        if (!parsed || typeof parsed.savedAt !== 'number' || now - parsed.savedAt > maxStaleAgeMs) {
+            return undefined;
+        }
         return parsed.value;
     } catch {
         return undefined;

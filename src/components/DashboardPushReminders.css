@@ -306,3 +306,132 @@
     animation: none;
   }
 }
+
+dialog.push-welcome-dialog {
+  box-sizing: border-box;
+  width: min(100% - 32px, 420px);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 24px;
+  overflow-y: auto;
+  border: 1px solid var(--glass-border);
+  border-radius: 22px;
+  background: radial-gradient(ellipse at 10% 0%, rgba(91, 75, 224, 0.16), transparent 60%), var(--surface-raised);
+  color: var(--text-main);
+  box-shadow: 0 24px 64px var(--dialog-shadow);
+}
+
+dialog.push-welcome-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: push-welcome-in 200ms ease-out;
+}
+
+dialog.push-welcome-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.push-welcome-dialog::backdrop {
+  background: var(--overlay-bg);
+  backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.push-welcome-dialog__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.push-welcome-dialog__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  border: 1px solid rgba(119, 115, 255, 0.28);
+  background: rgba(91, 75, 224, 0.16);
+  color: var(--primary-text);
+}
+
+.push-welcome-dialog__close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  background: var(--glass-button-bg);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.push-welcome-dialog__title {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-main);
+}
+
+.push-welcome-dialog__body {
+  margin: 0 0 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.push-welcome-dialog__actions {
+  display: grid;
+  gap: 9px;
+}
+
+.push-welcome-dialog__enable {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--primary);
+  color: var(--on-solid);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.push-welcome-dialog__enable:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.push-welcome-dialog__later {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: var(--glass-button-bg);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@keyframes push-welcome-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.push-welcome-dialog[open] {
+    animation: none;
+  }
+}

@@ -6,6 +6,7 @@ import {
   runFirestoreQueryDocuments,
 } from './_resident-firestore.js'
 import { applyVipRecurringForNextWeek } from './_vip-auto-apply.js'
+import { getVipWeeks } from '../../shared/vip-recurring.js'
 
 const SETTINGS_COL = 'settings'
 const SETTINGS_DOC_ID = 'config'
@@ -140,13 +141,20 @@ export const handler = async (event) => {
       return jsonResponse(400, { error: 'Missing week ids' })
     }
 
-    await applyVipRecurringForNextWeek({ source: 'resident-bootstrap' }).catch((error) => {
-      console.error('resident-bootstrap VIP auto-apply failed', error)
-      return null
-    })
+    const settingsDoc = await getFirestoreDocument(SETTINGS_COL, SETTINGS_DOC_ID, SETTINGS_FIELDS)
+    const settings = settingsDoc
+      ? normalizeAppSettings(decodeFirestoreDocument(settingsDoc, false))
+      : DEFAULT_APP_SETTINGS
+    const nextWeekId = getVipWeeks()[1]?.weekId
 
-    const [settingsDoc, machineDocs, bookingDocs, bannerDocs, recentBookingDocs] = await Promise.all([
-      getFirestoreDocument(SETTINGS_COL, SETTINGS_DOC_ID, SETTINGS_FIELDS),
+    if (settings.vipAutoEnabled !== false && settings.vipLastAppliedWeekId !== nextWeekId) {
+      await applyVipRecurringForNextWeek({ source: 'resident-bootstrap' }).catch((error) => {
+        console.error('resident-bootstrap VIP auto-apply failed', error)
+        return null
+      })
+    }
+
+    const [machineDocs, bookingDocs, bannerDocs, recentBookingDocs] = await Promise.all([
       listFirestoreCollectionDocuments(MACHINES_COL, 100, MACHINE_FIELDS),
       runFirestoreQueryDocuments({
         collectionId: BOOKINGS_COL,
@@ -176,9 +184,7 @@ export const handler = async (event) => {
     ])
 
     const payload = {
-      settings: settingsDoc
-        ? normalizeAppSettings(decodeFirestoreDocument(settingsDoc, false))
-        : DEFAULT_APP_SETTINGS,
+      settings,
       machines: machineDocs.length > 0
         ? sortMachines(machineDocs.map((document) => decodeFirestoreDocument(document)))
         : DEFAULT_MACHINES,

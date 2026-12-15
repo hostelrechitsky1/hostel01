@@ -9,18 +9,28 @@ describe('DashboardPushReminders', () => {
   const originalUserAgent = navigator.userAgent;
 
   beforeEach(() => {
+    window.localStorage.clear();
     window.sessionStorage.clear();
+    Object.assign(HTMLDialogElement.prototype, {
+      showModal(this: HTMLDialogElement) { this.open = true; },
+      close(this: HTMLDialogElement) { this.open = false; },
+    });
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
     vi.stubGlobal('Notification', { permission: 'default', requestPermission: vi.fn().mockResolvedValue('granted') });
     vi.stubGlobal('PushManager', function PushManager() {});
     Object.defineProperty(navigator, 'serviceWorker', {
       value: {
         getRegistration: vi.fn().mockResolvedValue({
+          active: {},
           pushManager: {
             getSubscription: vi.fn().mockResolvedValue({
               endpoint: 'https://push.example.com/device-1',
+              options: { applicationServerKey: new Uint8Array([4, 1]).buffer },
               toJSON: () => ({ endpoint: 'https://push.example.com/device-1', keys: { p256dh: 'p', auth: 'a' } }),
               unsubscribe: unsubscribeDevice,
+            }),
+            subscribe: vi.fn().mockResolvedValue({
+              toJSON: () => ({ endpoint: 'https://push.example.com/device-2', keys: { p256dh: 'p', auth: 'a' } }),
             }),
           },
         }),
@@ -31,7 +41,10 @@ describe('DashboardPushReminders', () => {
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
     Object.defineProperty(navigator, 'userAgent', { value: originalUserAgent, configurable: true });
   });
 
@@ -102,5 +115,59 @@ describe('DashboardPushReminders', () => {
     });
 
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('opens a first-open welcome dialog in standalone mode and remembers dismissal', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+      matches: query === '(display-mode: standalone)',
+    })));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ configured: true, vapidPublicKey: 'pub-1', enabled: false, deviceSubscribed: false, deviceCount: 0 }),
+    }));
+
+    const first = render(<DashboardPushReminders student={student} language="en" onOpenInstallGuide={vi.fn()} />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    act(() => {
+      vi.advanceTimersByTime(650);
+    });
+
+    expect(screen.getByRole('dialog', { name: 'Enable laundry alerts' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(window.localStorage.getItem('hostel_push_welcome_seen_v1:push-student-1')).toBe('1');
+    first.unmount();
+
+    render(<DashboardPushReminders student={student} language="en" onOpenInstallGuide={vi.fn()} />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    act(() => {
+      vi.advanceTimersByTime(650);
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('silently auto-subscribes when notification permission is already granted unless opted out', async () => {
+    vi.stubGlobal('Notification', { permission: 'granted', requestPermission: vi.fn() });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ configured: true, vapidPublicKey: 'AQAB', enabled: false, deviceSubscribed: false, deviceCount: 0 }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ configured: true, vapidPublicKey: 'AQAB', enabled: true, deviceSubscribed: true, deviceCount: 1 }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<DashboardPushReminders student={student} language="en" onOpenInstallGuide={vi.fn()} />);
+    expect(await screen.findByText('Push alerts are on')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

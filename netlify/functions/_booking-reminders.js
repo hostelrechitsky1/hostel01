@@ -45,6 +45,8 @@ const addReminderTime = (timesByDate, date, time) => {
   timesByDate.get(date).push({ stringValue: time })
 }
 
+const isClosedOvernightMinute = (time) => time > '00:01' && time < '08:59'
+
 const getReminderBookingDocuments = async (nowMs) => {
   // Group due minutes by local date so each event kind needs one query per day touched.
   const firstEventMinute = Math.ceil((nowMs + REMINDER_ADVANCE_MS - LATE_TOLERANCE_MS) / MINUTE_MS) * MINUTE_MS
@@ -53,11 +55,16 @@ const getReminderBookingDocuments = async (nowMs) => {
   for (let timestamp = firstEventMinute; timestamp <= lastEventTime; timestamp += MINUTE_MS) {
     const date = belarusDate(timestamp)
     const time = reminderTimeFormatter.format(timestamp)
+    if (isClosedOvernightMinute(time)) continue
     addReminderTime(timesByField.startTime, date, time)
     addReminderTime(timesByField.endTime, date, time)
     if (time === SLOT_DAY_END_LABEL) {
       addReminderTime(timesByField.endTime, belarusDate(timestamp - MINUTE_MS), SLOT_DAY_END_TIME)
     }
+  }
+
+  if (timesByField.startTime.size === 0 && timesByField.endTime.size === 0) {
+    return []
   }
 
   const queries = []

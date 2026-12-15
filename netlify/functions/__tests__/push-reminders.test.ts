@@ -159,4 +159,11 @@ describe('web push booking & weekly release reminders', () => {
     const second = await dispatchWeeklyReleasePushReminders({ now: saturday1545Minsk })
     expect(second).toEqual({ due: true, weekId: '2026-W52', sent: 0, skipped: 2, failed: 0 })
   })
+
+  it('skips Firestore booking queries during closed overnight Minsk hours', async () => {
+    // 00:00 UTC = 03:00 Europe/Minsk (laundry is closed 00:00-09:00)
+    const summary = await dispatchBookingReminders({ now: new Date('2026-09-29T00:00:00Z') })
+    expect(summary).toMatchObject({ examined: 0, sent: 0, pushSent: 0 })
+    expect(firestore.runFirestoreQueryDocuments).not.toHaveBeenCalled()
+  })
 })

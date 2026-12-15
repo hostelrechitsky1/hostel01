@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { bookingService } from '../services/bookingService';
 import { readBrowserStorage, removeBrowserStorage, writeBrowserStorage } from '../utils/browserStorage';
 import { DEFAULT_APP_SETTINGS, residentFirestoreService } from '../services/residentFirestoreService';
+import { getBookingsByWeeksCacheKey, readStaleResidentCache } from '../services/residentCache';
 import { residentSnapshotService } from '../services/residentSnapshotService';
 import type { Machine, Booking, Banner, AppSettings, Student } from '../types';
 import { LogOut, AlertCircle, AlertTriangle, Info, Activity, ChevronDown, Check, Clock, Languages, CalendarSearch, UserPlus, Building2, X, WashingMachine as Washer } from 'lucide-react';
@@ -32,6 +33,7 @@ const LAUNDRY_HOURS_NOTICE_END = Date.parse('2026-12-09T17:05:00+03:00');
 const RECENT_BOOKINGS_LIMIT = 12;
 const RESIDENT_FORCE_TOP_AFTER_LOGIN_KEY = 'resident_force_top_after_login';
 const WEEKLY_SLOTS_TOUR_STORAGE_KEY_PREFIX = 'hostel_weekly_slots_tour_seen_v1:';
+const BOOKED_WEEK_STORAGE_PREFIX = 'hostel_booked_week_v1:';
 const DASHBOARD_FALLBACK_MACHINES: Machine[] = [
     { id: '1', name: 'Machine 1', status: 'available' },
     { id: '2', name: 'Machine 2', status: 'available' },
@@ -46,7 +48,6 @@ type ResidentTourHandle = {
 
 let dashboardFeedbackModulePromise: Promise<typeof import('../components/DashboardFeedback')> | null = null;
 let dashboardBookingSummaryModulePromise: Promise<typeof import('../components/DashboardBookingSummary')> | null = null;
-let residentLiveServicePromise: Promise<typeof import('../services/residentLiveService')> | null = null;
 
 const loadDashboardFeedback = () => {
     dashboardFeedbackModulePromise ??= import('../components/DashboardFeedback');
@@ -60,11 +61,6 @@ const loadDashboardBookingSummary = () => {
 
 const LazyDashboardFeedback = lazy(loadDashboardFeedback);
 const LazyDashboardBookingSummary = lazy(loadDashboardBookingSummary);
-
-const loadResidentLiveService = () => {
-    residentLiveServicePromise ??= import('../services/residentLiveService');
-    return residentLiveServicePromise;
-};
 
 const dedupeRoommates = (students: Student[]) => {
     const seenIds = new Set<string>();
@@ -303,18 +299,23 @@ export default function Dashboard() {
     const [loadIssue, setLoadIssue] = useState<'saved' | 'error' | null>(null);
     const [loadErrorMessage, setLoadErrorMessage] = useState<string | null>(null);
     const [installGuideSignal, setInstallGuideSignal] = useState(0);
+    const [knownBookedWeekId, setKnownBookedWeekId] = useState(() => (
+        userId ? (readBrowserStorage('local', `${BOOKED_WEEK_STORAGE_PREFIX}${userId}`) ?? '') : ''
+    ));
+    const staleWeekBookings = useMemo(
+        () => readStaleResidentCache<Booking[]>(getBookingsByWeeksCacheKey(dashboardWeekIds)) ?? [],
+        [dashboardWeekIds]
+    );
     const canOpenRoommateMenu = Boolean(user);
     const hasResidentSnapshot = hasCachedMachines
         || hasCachedWeekBookings
         || hasCachedRecentBookings
         || cachedBanners !== undefined
-        || machines.length > 0
         || weekBookings.length > 0
         || recentBookings.length > 0
         || banners.length > 0;
     const hasCoreResidentSnapshot = hasCachedMachines
         || hasCachedWeekBookings
-        || machines.length > 0
         || weekBookings.length > 0;
     const residentLoadSlow = useSlowLoadFlag(loading, 4500);
     const coreResidentSnapshotRef = useRef(hasCoreResidentSnapshot);
@@ -680,10 +681,6 @@ export default function Dashboard() {
         let isMounted = true;
         let machinesReady = hasCachedMachines;
         let weekBookingsReady = hasCachedWeekBookings;
-        let unsubscribeMachines = () => { /* noop */ };
-        let unsubscribeWeekBookings = () => { /* noop */ };
-        let liveAttachTimeoutId: number | null = null;
-        let idleHandle: number | null = null;
 
         const finishLoadingIfReady = () => {
             if (isMounted && machinesReady && weekBookingsReady) {
@@ -703,198 +700,89 @@ export default function Dashboard() {
 
         finishLoadingIfReady();
 
-        void residentSnapshotService.getDashboardSnapshot(dashboardWeekIds)
-            .then((snapshot) => {
-                if (!isMounted) return;
-
-                machinesReady = true;
-                weekBookingsReady = true;
-
-                startTransition(() => {
-                    setMachines(snapshot.machines);
-                    setWeekBookings(snapshot.weekBookings);
-                    setSettings(snapshot.settings);
-                    setScheduleLoaded(true);
-                    setBanners(snapshot.banners ?? []);
-                });
-
-                warmBannerImages(snapshot.banners ?? [], 1);
-                finishLoadingIfReady();
-            })
-            .catch((error) => {
-                handleResidentDataError('Dashboard snapshot fetch error:', error);
-            })
-            .finally(() => {
-                if (isMounted) {
-                    setBannersLoading(false);
-                }
-            });
-
-        const attachLiveStreams = () => {
-            void loadResidentLiveService()
-                .then(({ residentLiveService }) => {
+        const loadSnapshot = () => {
+            void residentSnapshotService.getDashboardSnapshot(dashboardWeekIds)
+                .then((snapshot) => {
                     if (!isMounted) return;
 
-                    unsubscribeMachines = residentLiveService.subscribeToMachines((nextMachines) => {
-                        if (!isMounted) return;
-                        machinesReady = true;
-                        startTransition(() => {
-                            setMachines(nextMachines);
-                        });
-                        finishLoadingIfReady();
-                    }, (error) => {
-                        handleResidentDataError('Dashboard machines subscription error:', error);
+                    machinesReady = true;
+                    weekBookingsReady = true;
+
+                    startTransition(() => {
+                        setMachines(snapshot.machines);
+                        setWeekBookings(snapshot.weekBookings);
+                        setSettings(snapshot.settings);
+                        setScheduleLoaded(true);
+                        setBanners(snapshot.banners ?? []);
                     });
 
-                    unsubscribeWeekBookings = residentLiveService.subscribeToBookingsForWeekIds(dashboardWeekIds, (nextBookings) => {
-                        if (!isMounted) return;
-                        weekBookingsReady = true;
-                        startTransition(() => {
-                            setWeekBookings(nextBookings);
-                        });
-                        finishLoadingIfReady();
-                    }, (error) => {
-                        handleResidentDataError('Dashboard week bookings subscription error:', error);
-                    });
+                    warmBannerImages(snapshot.banners ?? [], 1);
+                    finishLoadingIfReady();
                 })
                 .catch((error) => {
-                    console.error('Failed to attach resident live dashboard streams', error);
+                    handleResidentDataError('Dashboard snapshot fetch error:', error);
+                })
+                .finally(() => {
+                    if (isMounted) {
+                        setBannersLoading(false);
+                    }
                 });
         };
 
-        const scheduleLiveStreams = () => {
-            if (typeof window === 'undefined') {
-                attachLiveStreams();
-                return;
-            }
+        loadSnapshot();
 
-            const idleWindow = window as Window & typeof globalThis & {
-                requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number;
-                cancelIdleCallback?: (handle: number) => void;
-            };
-
-            if (typeof idleWindow.requestIdleCallback === 'function') {
-                idleHandle = idleWindow.requestIdleCallback(() => {
-                    idleHandle = null;
-                    attachLiveStreams();
-                }, { timeout: 1200 });
-                return;
-            }
-
-            liveAttachTimeoutId = window.setTimeout(attachLiveStreams, 280);
+        const handleFocusRefresh = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+            loadSnapshot();
         };
 
-        scheduleLiveStreams();
+        window.addEventListener('focus', handleFocusRefresh);
+        document.addEventListener('visibilitychange', handleFocusRefresh);
 
         return () => {
             isMounted = false;
-            if (liveAttachTimeoutId !== null) {
-                window.clearTimeout(liveAttachTimeoutId);
-            }
-            if (idleHandle !== null) {
-                const idleWindow = window as Window & typeof globalThis & {
-                    cancelIdleCallback?: (handle: number) => void;
-                };
-                idleWindow.cancelIdleCallback?.(idleHandle);
-            }
-            unsubscribeMachines();
-            unsubscribeWeekBookings();
+            window.removeEventListener('focus', handleFocusRefresh);
+            document.removeEventListener('visibilitychange', handleFocusRefresh);
         };
-    }, [dashboardWeekIds, navigate, reloadKey, t.dashboardRetryDescription, userId]);
+    }, [dashboardWeekIds, hasCachedMachines, hasCachedWeekBookings, navigate, reloadKey, t.dashboardRetryDescription, userId]);
 
-    /* eslint-disable react-hooks/set-state-in-effect */
     useEffect(() => {
-        if (!userId) {
+        if (!userId || hasCachedRecentBookings) {
             return;
         }
 
         let isMounted = true;
-        let unsubscribeRecentBookings = () => { /* noop */ };
-        let liveAttachTimeoutId: number | null = null;
-        let idleHandle: number | null = null;
 
-        if (hasCachedRecentBookings) {
-            setRecentBookingsHydrated(true);
-            setRecentBookingsLoading(false);
-        } else {
-            setRecentBookingsLoading(true);
-
-            void residentFirestoreService.getRecentBookingsForStudent(userId, RECENT_BOOKINGS_LIMIT)
-                .then((nextBookings) => {
-                    if (!isMounted) return;
-                    setRecentBookingsHydrated(true);
-                    setRecentBookingsLoading(false);
-                    startTransition(() => {
-                        setRecentBookings(nextBookings);
-                    });
-                })
-                .catch((error) => {
-                    console.error('Dashboard student bookings fetch error:', error);
-                    if (!isMounted) return;
-                    setRecentBookingsHydrated(true);
-                    setRecentBookingsLoading(false);
+        void residentFirestoreService.getRecentBookingsForStudent(userId, RECENT_BOOKINGS_LIMIT)
+            .then((nextBookings) => {
+                if (!isMounted) return;
+                setRecentBookingsHydrated(true);
+                setRecentBookingsLoading(false);
+                startTransition(() => {
+                    setRecentBookings(nextBookings);
                 });
-        }
-
-        const attachRecentBookingsStream = () => {
-            void loadResidentLiveService()
-                .then(({ residentLiveService }) => {
-                    if (!isMounted) return;
-
-                    unsubscribeRecentBookings = residentLiveService.subscribeToRecentBookingsForStudent(userId, RECENT_BOOKINGS_LIMIT, (nextBookings) => {
-                        if (!isMounted) return;
-                        setRecentBookingsHydrated(true);
-                        setRecentBookingsLoading(false);
-                        startTransition(() => {
-                            setRecentBookings(nextBookings);
-                        });
-                    }, (error) => {
-                        console.error('Dashboard student bookings subscription error:', error);
-                        if (!isMounted) return;
-                        setRecentBookingsHydrated(true);
-                        setRecentBookingsLoading(false);
-                    });
-                })
-                .catch((error) => {
-                    console.error('Failed to attach resident recent bookings stream', error);
-                });
-        };
-
-        if (typeof window === 'undefined') {
-            attachRecentBookingsStream();
-        } else {
-            const idleWindow = window as Window & typeof globalThis & {
-                requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number;
-                cancelIdleCallback?: (handle: number) => void;
-            };
-
-            if (typeof idleWindow.requestIdleCallback === 'function') {
-                idleHandle = idleWindow.requestIdleCallback(() => {
-                    idleHandle = null;
-                    attachRecentBookingsStream();
-                }, { timeout: 1200 });
-            } else {
-                liveAttachTimeoutId = window.setTimeout(attachRecentBookingsStream, 280);
-            }
-        }
+            })
+            .catch((error) => {
+                console.error('Dashboard student bookings fetch error:', error);
+                if (!isMounted) return;
+                setRecentBookingsHydrated(true);
+                setRecentBookingsLoading(false);
+            });
 
         return () => {
             isMounted = false;
-            if (liveAttachTimeoutId !== null) {
-                window.clearTimeout(liveAttachTimeoutId);
-            }
-            if (idleHandle !== null) {
-                const idleWindow = window as Window & typeof globalThis & {
-                    cancelIdleCallback?: (handle: number) => void;
-                };
-                idleWindow.cancelIdleCallback?.(idleHandle);
-            }
-            unsubscribeRecentBookings();
         };
     }, [hasCachedRecentBookings, reloadKey, userId]);
-    /* eslint-enable react-hooks/set-state-in-effect */
 
     const { start: releasedWeekStartKey, weekId: releasedWeekId } = getReleasedStudentBookingWeek(bookingClock);
+
+    useEffect(() => {
+        if (!userId || !scheduleLoaded) return;
+        const isBooked = weekBookings.some((booking) => (
+            booking.studentId === userId && booking.weekId === releasedWeekId
+        ));
+        writeBrowserStorage('local', `${BOOKED_WEEK_STORAGE_PREFIX}${userId}`, isBooked ? releasedWeekId : '');
+    }, [releasedWeekId, scheduleLoaded, userId, weekBookings]);
     const slotDurationMinutes = useMemo(() => getSlotDurationMinutes(settings), [settings]);
     const maintenanceDay = settings.maintenanceDay ?? 3;
     const availableMachines = machines.filter(machine => machine.status === 'available');
@@ -1082,6 +970,7 @@ export default function Dashboard() {
             setRecentBookings(cachedBookings ?? []);
         });
         setSavedAccounts(buildSavedAccountList(nextResident, bookingService.getSavedAccounts()));
+        setKnownBookedWeekId(readBrowserStorage('local', `${BOOKED_WEEK_STORAGE_PREFIX}${nextResident.id}`) ?? '');
         setLoading(false);
         setRecentBookingsHydrated(cachedBookings !== undefined);
         setRecentBookingsLoading(cachedBookings === undefined);
@@ -1117,9 +1006,16 @@ export default function Dashboard() {
         setReloadKey((current) => current + 1);
     };
 
-    const hasBookedForReleasedWeek = scheduleLoaded && weekBookings.some((booking) => (
-        booking.studentId === userId && booking.weekId === releasedWeekId
-    ));
+    const hasBookedForReleasedWeek = scheduleLoaded
+        ? weekBookings.some((booking) => (
+            booking.studentId === userId && booking.weekId === releasedWeekId
+        ))
+        : (
+            knownBookedWeekId === releasedWeekId
+            || staleWeekBookings.some((booking) => (
+                booking.studentId === userId && booking.weekId === releasedWeekId
+            ))
+        );
 
     let mainActionLabel = t.bookNow;
     let mainActionSubtitle = t.bookSubtitle;
@@ -1136,7 +1032,7 @@ export default function Dashboard() {
     const isDashboardShellBooting = loading && !hasCoreResidentSnapshot;
     const showStatusSkeleton = loading && machines.length === 0;
 
-    if (isDashboardShellBooting) {
+    if (isDashboardShellBooting && !hasBookedForReleasedWeek) {
         mainActionLabel = t.openSlots;
         mainActionSubtitle = t.loadingLatest;
     }
@@ -1198,6 +1094,10 @@ export default function Dashboard() {
         const keepBooking = (booking: Booking) => booking.id !== cancelled.id
             || booking.studentId !== cancelled.studentId
             || booking.createdAt !== cancelled.createdAt;
+        if (userId && cancelled.weekId === releasedWeekId) {
+            setKnownBookedWeekId('');
+            writeBrowserStorage('local', `${BOOKED_WEEK_STORAGE_PREFIX}${userId}`, '');
+        }
         startTransition(() => {
             setWeekBookings((currentBookings) => currentBookings.filter(keepBooking));
             setRecentBookings((currentBookings) => currentBookings.filter(keepBooking));

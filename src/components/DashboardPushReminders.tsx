@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, BellOff, BellRing, CheckCircle2, Send, Smartphone } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Bell, BellOff, BellRing, CheckCircle2, Send, Smartphone, X } from 'lucide-react';
 import type { Student } from '../types';
 import type { ResidentPortalLanguage } from '../utils/residentPortalLanguage';
+import { readBrowserStorage, writeBrowserStorage } from '../utils/browserStorage';
 import { detectInstallPlatform, isStandaloneMode } from '../utils/pwaInstall';
 import {
   getExistingPushSubscription,
@@ -21,6 +22,8 @@ type PushStatus = {
 type PushAction = 'status' | 'subscribe' | 'unsubscribe' | 'test';
 
 const CACHE_PREFIX = 'hostel_push_status_v1:';
+const PUSH_WELCOME_SEEN_PREFIX = 'hostel_push_welcome_seen_v1:';
+const PUSH_OPTED_OUT_PREFIX = 'hostel_push_opted_out_v1:';
 
 const readCachedStatus = (studentId: string): PushStatus | null => {
   try {
@@ -110,6 +113,11 @@ const labels = {
     turnOff: 'Turn off',
     failed: 'Push alerts are unavailable right now. Please try again.',
     permissionDismissed: 'Please allow notifications when your browser asks so we can alert you.',
+    welcomeTitle: 'Enable laundry alerts',
+    welcomeBody: 'Get notified 15 min before your wash starts & ends, and 15 min before Saturday 16:00 bookings open.',
+    welcomeEnable: 'Enable Alerts',
+    welcomeLater: 'Not now',
+    welcomeClose: 'Close',
   },
   ru: {
     title: 'Мгновенные push-уведомления',
@@ -135,6 +143,11 @@ const labels = {
     turnOff: 'Отключить',
     failed: 'Push-уведомления сейчас недоступны. Попробуйте позже.',
     permissionDismissed: 'Разрешите уведомления в запросе браузера, чтобы получать напоминания.',
+    welcomeTitle: 'Включите уведомления о стирке',
+    welcomeBody: 'Получайте напоминания за 15 мин до начала и конца стирки, а также за 15 мин до открытия записи в субботу в 16:00.',
+    welcomeEnable: 'Включить уведомления',
+    welcomeLater: 'Не сейчас',
+    welcomeClose: 'Закрыть',
   },
 };
 
@@ -160,9 +173,27 @@ export default function DashboardPushReminders({
   const [permissionState, setPermissionState] = useState<NotificationPermission>(() => (
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default'
   ));
+  const [welcomeReady, setWelcomeReady] = useState(false);
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false);
+  const welcomeDialogRef = useRef<HTMLDialogElement>(null);
+  const welcomeTitleId = useId();
   const requestVersion = useRef(0);
   const mutatingRef = useRef(false);
+  const autoSubscribeAttemptedRef = useRef<string | null>(null);
   const lastSyncedLanguageRef = useRef<ResidentPortalLanguage>(language);
+  const welcomeStorageKey = `${PUSH_WELCOME_SEEN_PREFIX}${student.id}`;
+  const optedOutStorageKey = `${PUSH_OPTED_OUT_PREFIX}${student.id}`;
+
+  const showWelcomeDialog = (
+    welcomeReady
+    && !welcomeDismissed
+    && standalone
+    && Boolean(status?.configured && !status.deviceSubscribed && status.vapidPublicKey)
+    && pushSupported
+    && permissionState === 'default'
+    && !platform.isInAppBrowser
+    && readBrowserStorage('local', welcomeStorageKey) !== '1'
+  );
 
   useEffect(() => {
     let active = true;
@@ -225,8 +256,161 @@ export default function DashboardPushReminders({
     }).catch(() => undefined);
   }, [language, status?.configured, status?.deviceSubscribed, student]);
 
+  // Prompt standalone Home Screen residents once on first visit to enable push alerts.
+  useEffect(() => {
+    if (
+      !standalone
+      || !status?.configured
+      || status.deviceSubscribed
+      || !status.vapidPublicKey
+      || !pushSupported
+      || permissionState !== 'default'
+      || platform.isInAppBrowser
+      || readBrowserStorage('local', welcomeStorageKey) === '1'
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      if (document.querySelector('.laundry-hours-notice[open], dialog[open]')) {
+        return;
+      }
+      setWelcomeReady(true);
+    }, 600);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    permissionState,
+    platform.isInAppBrowser,
+    pushSupported,
+    standalone,
+    status?.configured,
+    status?.deviceSubscribed,
+    status?.vapidPublicKey,
+    welcomeStorageKey,
+  ]);
+
+  // Silently re-subscribe if permission is already granted and the user didn't turn off alerts.
+  useEffect(() => {
+    if (
+      !status?.configured
+      || status.deviceSubscribed
+      || !status.vapidPublicKey
+      || !pushSupported
+      || permissionState !== 'granted'
+      || busy
+      || mutatingRef.current
+      || readBrowserStorage('local', optedOutStorageKey) === '1'
+      || autoSubscribeAttemptedRef.current === student.id
+    ) {
+      return;
+    }
+
+    autoSubscribeAttemptedRef.current = student.id;
+    let active = true;
+    const vapidKey = status.vapidPublicKey;
+
+    const autoSubscribe = async () => {
+      try {
+        const subscription = await subscribeBrowserPush(vapidKey);
+        const nextStatus = await requestPushPreference(student, 'subscribe', {
+          subscription,
+          language,
+        });
+        if (active) {
+          cacheStatus(student.id, nextStatus);
+          setStatus(nextStatus);
+        }
+      } catch {
+        // Ignore silent auto-subscribe failures; the resident can still tap Enable manually.
+      }
+    };
+
+    void autoSubscribe();
+    return () => {
+      active = false;
+    };
+  }, [
+    busy,
+    language,
+    optedOutStorageKey,
+    permissionState,
+    pushSupported,
+    status?.configured,
+    status?.deviceSubscribed,
+    status?.vapidPublicKey,
+    student,
+  ]);
+
+  useEffect(() => {
+    const dialog = welcomeDialogRef.current;
+    if (!dialog) return;
+
+    if (showWelcomeDialog) {
+      if (!dialog.open) {
+        if (typeof dialog.showModal === 'function') {
+          dialog.showModal();
+        } else {
+          dialog.setAttribute('open', '');
+        }
+      }
+    } else if (dialog.open) {
+      if (typeof dialog.close === 'function') {
+        dialog.close();
+      } else {
+        dialog.removeAttribute('open');
+      }
+    }
+  }, [showWelcomeDialog]);
+
+  // Safari fallback for light-dismiss (`closedby="any"`).
+  useEffect(() => {
+    const dialog = welcomeDialogRef.current;
+    if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return;
+
+    let pressedOutside = false;
+    const isOutside = (event: PointerEvent) => {
+      const rect = dialog.getBoundingClientRect();
+      return (
+        event.clientX < rect.left
+        || event.clientX > rect.right
+        || event.clientY < rect.top
+        || event.clientY > rect.bottom
+      );
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!dialog.open) return;
+      pressedOutside = isOutside(event);
+    };
+
+    const handlePointerUp = (event: PointerEvent) => {
+      if (!dialog.open) return;
+      if (pressedOutside && isOutside(event)) {
+        writeBrowserStorage('local', welcomeStorageKey, '1');
+        setWelcomeDismissed(true);
+      }
+      pressedOutside = false;
+    };
+
+    dialog.addEventListener('pointerdown', handlePointerDown);
+    dialog.addEventListener('pointerup', handlePointerUp);
+    return () => {
+      dialog.removeEventListener('pointerdown', handlePointerDown);
+      dialog.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, [welcomeStorageKey]);
+
+  const dismissWelcomeDialog = () => {
+    writeBrowserStorage('local', welcomeStorageKey, '1');
+    setWelcomeDismissed(true);
+  };
+
   const handleEnable = async () => {
     if (!status?.vapidPublicKey) return;
+    writeBrowserStorage('local', welcomeStorageKey, '1');
+    writeBrowserStorage('local', optedOutStorageKey, '');
+    setWelcomeDismissed(true);
     mutatingRef.current = true;
     requestVersion.current += 1;
     setBusy(true);
@@ -259,6 +443,7 @@ export default function DashboardPushReminders({
   };
 
   const handleDisable = async () => {
+    writeBrowserStorage('local', optedOutStorageKey, '1');
     mutatingRef.current = true;
     requestVersion.current += 1;
     setBusy(true);
@@ -418,6 +603,55 @@ export default function DashboardPushReminders({
       )}
 
       {error && <p className="push-card-error" role="alert">{error}</p>}
+
+      <dialog
+        ref={welcomeDialogRef}
+        className="push-welcome-dialog"
+        aria-labelledby={welcomeTitleId}
+        {...({ closedby: 'any' } as Record<string, string>)}
+        onClose={dismissWelcomeDialog}
+        onCancel={(event) => {
+          event.preventDefault();
+          dismissWelcomeDialog();
+        }}
+      >
+        <div className="push-welcome-dialog__top">
+          <span className="push-welcome-dialog__icon" aria-hidden="true">
+            <BellRing size={22} />
+          </span>
+          <button
+            type="button"
+            className="push-welcome-dialog__close"
+            onClick={dismissWelcomeDialog}
+            aria-label={t.welcomeClose}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+
+        <h1 id={welcomeTitleId} className="push-welcome-dialog__title">{t.welcomeTitle}</h1>
+        <p className="push-welcome-dialog__body">{t.welcomeBody}</p>
+
+        <div className="push-welcome-dialog__actions">
+          <button
+            type="button"
+            className="push-welcome-dialog__enable"
+            autoFocus
+            onClick={() => void handleEnable()}
+            disabled={busy}
+          >
+            <Bell size={16} aria-hidden="true" />
+            {busy ? t.enabling : t.welcomeEnable}
+          </button>
+          <button
+            type="button"
+            className="push-welcome-dialog__later"
+            onClick={dismissWelcomeDialog}
+          >
+            {t.welcomeLater}
+          </button>
+        </div>
+      </dialog>
     </section>
   );
 }
