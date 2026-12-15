@@ -137,6 +137,8 @@ describe('DashboardPushReminders', () => {
     });
 
     expect(screen.getByRole('dialog', { name: 'Enable laundry alerts' })).toBeVisible();
+    expect(screen.getByText('Stay updated with timely laundry reminders and booking alerts.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(/15 min|Saturday 16:00/i);
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(window.localStorage.getItem('hostel_push_welcome_seen_v1:push-student-1')).toBe('1');

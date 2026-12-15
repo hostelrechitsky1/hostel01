@@ -27,7 +27,7 @@ const cacheStatus = (studentId: string, status: ReminderStatus) => {
 const labels = {
     en: {
         title: 'Laundry reminders', optional: 'Optional',
-        description: 'An email 15 minutes before your booking starts, and another 15 minutes before it ends.',
+        description: 'Get timely email reminders for your upcoming laundry bookings.',
         email: 'Email address', placeholder: 'you@example.com', subscribe: 'Turn on reminders', update: 'Save new email',
         change: 'Change email', remove: 'Turn off', active: 'Reminders are on',
         privacy: 'Only for your bookings. Turn them off anytime.',
@@ -35,7 +35,7 @@ const labels = {
     },
     ru: {
         title: 'Напоминания о стирке', optional: 'По желанию',
-        description: 'Письмо за 15 минут до начала брони и ещё одно за 15 минут до её окончания.',
+        description: 'Получайте своевременные напоминания о ваших бронированиях на email.',
         email: 'Адрес электронной почты', placeholder: 'you@example.com', subscribe: 'Включить напоминания', update: 'Сохранить новый адрес',
         change: 'Изменить адрес', remove: 'Отключить', active: 'Напоминания включены',
         privacy: 'Только о ваших бронированиях. Отключить можно в любой момент.',

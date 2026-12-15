@@ -55,13 +55,39 @@ export const buildWeeklyReleasePushPayload = (weekId, language = 'en') => {
   }
 }
 
+const formatRussianSlotCount = (count) => {
+  const mod10 = count % 10
+  const mod100 = count % 100
+  if (mod10 === 1 && mod100 !== 11) {
+    return `Остался всего ${count} слот!`
+  }
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return `Осталось всего ${count} слота!`
+  }
+  return `Осталось всего ${count} слотов!`
+}
+
+export const buildLowSlotsPushPayload = (weekId, remainingSlots, language = 'en') => {
+  const isRussian = language === 'ru'
+  return {
+    title: isRussian
+      ? formatRussianSlotCount(remainingSlots)
+      : (remainingSlots === 1 ? 'Only 1 laundry slot left!' : `Only ${remainingSlots} laundry slots left!`),
+    body: isRussian
+      ? 'Свободные слоты быстро заканчиваются. Откройте HostelOne сейчас, чтобы успеть записаться на стирку.'
+      : 'Slots are filling up fast. Open HostelOne now to book your wash before they are gone.',
+    url: '/book',
+    tag: `low-slots-${weekId}`,
+  }
+}
+
 export const buildTestPushPayload = (language = 'en') => {
   const isRussian = language === 'ru'
   return {
-    title: isRussian ? 'HostelOne: уведомления работают!' : 'HostelOne alerts are active!',
+    title: isRussian ? 'Уведомления HostelOne включены' : 'HostelOne notifications are on',
     body: isRussian
-      ? 'Вы будете получать напоминания за 15 мин до начала и конца стирки, а также перед открытием записи в субботу в 16:00.'
-      : 'You will get alerts 15 min before laundry starts/ends and before Saturday 16:00 booking opens.',
+      ? 'Вы будете получать своевременные уведомления о стирке и записи на это устройство.'
+      : 'You are all set to receive timely laundry and booking updates on this device.',
     url: '/',
     tag: 'hostelone-test',
   }

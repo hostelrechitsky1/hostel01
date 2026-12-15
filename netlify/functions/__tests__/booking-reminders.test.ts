@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const firestore = vi.hoisted(() => ({
   decodeFirestoreDocument: vi.fn((doc) => doc),
   getFirestoreDocument: vi.fn(),
+  listFirestoreCollectionDocuments: vi.fn(),
   runFirestoreQueryDocuments: vi.fn(),
 }))
 const deliveries = vi.hoisted(() => {
@@ -10,8 +11,9 @@ const deliveries = vi.hoisted(() => {
   return {
     items,
     store: {
-      setJSON: vi.fn(async (key: string, value: unknown, options: { onlyIfNew: boolean }) => {
-        if (options.onlyIfNew && items.has(key)) return { modified: false }
+      get: vi.fn(async (key: string) => items.get(key) ?? null),
+      setJSON: vi.fn(async (key: string, value: unknown, options?: { onlyIfNew?: boolean }) => {
+        if (options?.onlyIfNew && items.has(key)) return { modified: false }
         items.set(key, value)
         return { modified: true }
       }),

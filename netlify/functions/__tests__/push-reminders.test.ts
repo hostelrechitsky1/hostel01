@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const firestore = vi.hoisted(() => ({
   decodeFirestoreDocument: vi.fn((doc) => doc),
   getFirestoreDocument: vi.fn(),
+  listFirestoreCollectionDocuments: vi.fn(),
   runFirestoreQueryDocuments: vi.fn(),
 }))
 
@@ -11,8 +12,9 @@ const deliveries = vi.hoisted(() => {
   return {
     items,
     store: {
-      setJSON: vi.fn(async (key: string, value: unknown, options: { onlyIfNew: boolean }) => {
-        if (options.onlyIfNew && items.has(key)) return { modified: false }
+      get: vi.fn(async (key: string) => items.get(key) ?? null),
+      setJSON: vi.fn(async (key: string, value: unknown, options?: { onlyIfNew?: boolean }) => {
+        if (options?.onlyIfNew && items.has(key)) return { modified: false }
         items.set(key, value)
         return { modified: true }
       }),
@@ -31,6 +33,10 @@ const pushSubscriptions = vi.hoisted(() => ({
 }))
 const pushNotifications = vi.hoisted(() => ({
   buildBookingPushPayload: vi.fn((kind, current, lang) => ({ title: `${kind}:${lang}`, body: current.id })),
+  buildLowSlotsPushPayload: vi.fn((weekId, remainingSlots, lang) => ({
+    title: `low:${weekId}:${remainingSlots}:${lang}`,
+    body: 'hurry',
+  })),
   buildWeeklyReleasePushPayload: vi.fn((weekId, lang) => ({ title: `release:${weekId}:${lang}`, body: 'open' })),
   sendWebPushToSubscriptions: vi.fn(),
 }))
@@ -44,6 +50,7 @@ vi.mock('../_push-notifications.js', () => pushNotifications)
 
 import {
   dispatchBookingReminders,
+  dispatchLowSlotPushReminders,
   dispatchWeeklyReleasePushReminders,
   getDueWeeklyReleaseReminder,
 } from '../_booking-reminders.js'
@@ -165,5 +172,106 @@ describe('web push booking & weekly release reminders', () => {
     const summary = await dispatchBookingReminders({ now: new Date('2026-09-29T00:00:00Z') })
     expect(summary).toMatchObject({ examined: 0, sent: 0, pushSent: 0 })
     expect(firestore.runFirestoreQueryDocuments).not.toHaveBeenCalled()
+  })
+
+  describe('low remaining slots push alert', () => {
+    // 2026-12-20 is Sunday of week 2026-W51 (2026-12-14..2026-12-20).
+    // Saturday 2026-12-19 16:00 Minsk already opened next week 2026-W52 (2026-12-21..2026-12-27).
+    // If we use 2026-12-27 (Sunday) at 21:00 Minsk (18:00 UTC), no — releasedWeek would be next week too.
+    // Let's check: Saturday 2026-12-19 13:15Z = 16:15 Minsk -> releasedWeek is 2026-W52 (2026-12-21..2026-12-27).
+    // Or Sunday 2026-12-27 18:00 Minsk (15:00Z) would be next week; wait: on Sunday 2026-12-20 at 15:00Z (18:00 Minsk)
+    // releasedWeek is 2026-W52. Even better: Saturday 2026-12-26 20:00 Minsk? No, let's build all slots on 2026-12-27 with 1 machine!
+    // Wait: using a fixed Sunday 2026-12-27 18:00 Minsk before Saturday rush vs during week:
+    // On Sunday 2026-12-20 18:00 Minsk (15:00Z): currentWeek = 2026-W51 (ends 2026-12-20), releaseTime = Saturday 2026-12-19 16:00 Minsk,
+    // so releasedWeek = 2026-W52 (2026-12-21..2026-12-27).
+    // What if now = Saturday 2026-12-19 13:15Z (16:15 Minsk, rush hour) with releasedWeek = 2026-W52?
+    // Or Sunday 2026-12-27 15:00Z (18:00 Minsk)? No, Sunday 2026-12-27 ends 2026-W52, so Saturday 2026-12-26 16:00 Minsk released 2026-W53.
+    // To get <= 20 future slots on a week without listing 200 bookings, set now = Friday 2026-12-18 19:00 Minsk (16:00Z) on minute :00!
+    // On Friday 2026-12-18 19:00 Minsk (16:00Z):
+    //   currentWeek = 2026-W51 (2026-12-14..2026-12-20). Release time is Saturday 2026-12-19 16:00 Minsk.
+    //   So releasedWeek is STILL 2026-W51!
+    //   Remaining days in 2026-W51 after Fri 19:00 are Fri 19:30, 21:00, 22:30 (3), Sat 10 slots, Sun 10 slots = 23 slots per machine!
+    //   With 1 active machine -> 23 total future slots! Book 5 slots -> 18 remaining (<= 20)!
+    const friday1900Minsk = new Date('2026-12-18T16:00:00Z') // 19:00 Minsk (:00 interval)
+
+    beforeEach(() => {
+      firestore.getFirestoreDocument.mockResolvedValue({
+        forceCloseBookings: false,
+        maintenanceDay: 3,
+        slotDurationMinutes: 90,
+      })
+      firestore.listFirestoreCollectionDocuments.mockResolvedValue([
+        { id: '1', status: 'available' },
+        { id: '2', status: 'maintenance' },
+      ])
+    })
+
+    it('alerts only unbooked subscribers when remaining slots <= 20 and caches weekly completion marker', async () => {
+      pushSubscriptions.listAllPushSubscriptions.mockResolvedValue([
+        { studentId: 'booked-resident', endpoint: 'https://push.example.com/booked', subscription: { ...sampleSub, endpoint: 'https://push.example.com/booked' }, language: 'en' },
+        { studentId: 'unbooked-en', endpoint: 'https://push.example.com/unbooked-en', subscription: { ...sampleSub, endpoint: 'https://push.example.com/unbooked-en' }, language: 'en' },
+        { studentId: 'unbooked-ru', endpoint: 'https://push.example.com/unbooked-ru', subscription: { ...sampleSub, endpoint: 'https://push.example.com/unbooked-ru' }, language: 'ru' },
+      ])
+      // 1 active machine has 23 future slots (Fri 19:30/21:00/22:30 + Sat 10 + Sun 10). Booking 5 leaves 18 slots (<= 20).
+      firestore.runFirestoreQueryDocuments.mockResolvedValue([
+        { id: '2026-12-19_1_09-00', date: '2026-12-19', startTime: '09:00', machineId: '1', studentId: 'booked-resident' },
+        { id: '2026-12-19_1_10-30', date: '2026-12-19', startTime: '10:30', machineId: '1', studentId: 'other-1' },
+        { id: '2026-12-19_1_12-00', date: '2026-12-19', startTime: '12:00', machineId: '1', studentId: 'other-2' },
+        { id: '2026-12-19_1_13-30', date: '2026-12-19', startTime: '13:30', machineId: '1', studentId: 'other-3' },
+        { id: '2026-12-19_1_15-00', date: '2026-12-19', startTime: '15:00', machineId: '1', studentId: 'other-4' },
+      ])
+
+      const summary = await dispatchLowSlotPushReminders({ now: friday1900Minsk })
+      expect(summary).toEqual({ due: true, weekId: '2026-W51', remainingSlots: 18, sent: 2, skipped: 0, failed: 0 })
+      expect(pushNotifications.buildLowSlotsPushPayload).toHaveBeenCalledWith('2026-W51', 18, 'en')
+      expect(pushNotifications.buildLowSlotsPushPayload).toHaveBeenCalledWith('2026-W51', 18, 'ru')
+      expect(pushNotifications.sendWebPushToSubscriptions).toHaveBeenCalledTimes(2)
+      expect(deliveries.items.has('low-slots-week-2026-W51')).toBe(true)
+
+      // Next run in the same week should exit at the Blob marker with zero Firestore queries
+      vi.clearAllMocks()
+      const secondRun = await dispatchLowSlotPushReminders({ now: new Date('2026-12-18T16:30:00Z') })
+      expect(secondRun).toMatchObject({ due: false, sent: 0 })
+      expect(firestore.getFirestoreDocument).not.toHaveBeenCalled()
+      expect(firestore.listFirestoreCollectionDocuments).not.toHaveBeenCalled()
+      expect(firestore.runFirestoreQueryDocuments).not.toHaveBeenCalled()
+    })
+
+    it('does not send when remaining slots > 20 or bookings are closed', async () => {
+      pushSubscriptions.listAllPushSubscriptions.mockResolvedValue([
+        { studentId: 'unbooked-en', endpoint: sampleSub.endpoint, subscription: sampleSub, language: 'en' },
+      ])
+      // 23 future slots remaining (> 20)
+      firestore.runFirestoreQueryDocuments.mockResolvedValue([])
+
+      const plentyLeft = await dispatchLowSlotPushReminders({ now: friday1900Minsk })
+      expect(plentyLeft).toEqual({ due: false, weekId: '2026-W51', remainingSlots: 23, sent: 0, skipped: 0, failed: 0 })
+      expect(pushNotifications.sendWebPushToSubscriptions).not.toHaveBeenCalled()
+
+      firestore.getFirestoreDocument.mockResolvedValueOnce({
+        forceCloseBookings: true,
+        maintenanceDay: 3,
+        slotDurationMinutes: 90,
+      })
+      const closed = await dispatchLowSlotPushReminders({ now: friday1900Minsk })
+      expect(closed).toEqual({ due: false, weekId: '2026-W51', sent: 0, skipped: 0, failed: 0 })
+    })
+
+    it('skips Firestore overnight and outside interval minutes, while allowing Saturday opening rush', async () => {
+      pushSubscriptions.listAllPushSubscriptions.mockResolvedValue([
+        { studentId: 'unbooked-en', endpoint: sampleSub.endpoint, subscription: sampleSub, language: 'en' },
+      ])
+      firestore.runFirestoreQueryDocuments.mockResolvedValue([])
+
+      // 03:00 Minsk (closed overnight) -> 0 Firestore reads
+      expect(await dispatchLowSlotPushReminders({ now: new Date('2026-12-18T00:00:00Z') })).toMatchObject({ due: false, sent: 0 })
+      // Friday 10:15 Minsk (off 30-min interval) -> 0 Firestore reads
+      expect(await dispatchLowSlotPushReminders({ now: new Date('2026-12-18T07:15:00Z') })).toMatchObject({ due: false, sent: 0 })
+      expect(firestore.getFirestoreDocument).not.toHaveBeenCalled()
+
+      // Saturday 16:15 Minsk (rush window) -> checks Firestore
+      await dispatchLowSlotPushReminders({ now: new Date('2026-12-19T13:15:00Z') })
+      expect(firestore.getFirestoreDocument).toHaveBeenCalledTimes(1)
+    })
   })
 })
