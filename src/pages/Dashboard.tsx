@@ -23,7 +23,10 @@ import { getResidentPortalDateLocale, getResidentPortalLanguage, setResidentPort
 import { getMachineOperatingState } from '../utils/machineStatus';
 import { getDailyTimeSlots, getSlotDurationMinutes, SLOT_MAINTENANCE_START_TIME } from '../utils/slotSchedule';
 import DashboardEmailReminders from '../components/DashboardEmailReminders';
+import DashboardPushReminders from '../components/DashboardPushReminders';
+import InstallAppControl from '../components/InstallAppControl';
 import LaundryHoursNotice from '../components/LaundryHoursNotice';
+import { getPwaInstallState, isStandaloneMode, reportResidentAppInstall, subscribePwaInstallState } from '../utils/pwaInstall';
 
 const LAUNDRY_HOURS_NOTICE_END = Date.parse('2026-12-09T17:05:00+03:00');
 const RECENT_BOOKINGS_LIMIT = 12;
@@ -299,6 +302,7 @@ export default function Dashboard() {
     const [reloadKey, setReloadKey] = useState(0);
     const [loadIssue, setLoadIssue] = useState<'saved' | 'error' | null>(null);
     const [loadErrorMessage, setLoadErrorMessage] = useState<string | null>(null);
+    const [installGuideSignal, setInstallGuideSignal] = useState(0);
     const canOpenRoommateMenu = Boolean(user);
     const hasResidentSnapshot = hasCachedMachines
         || hasCachedWeekBookings
@@ -448,6 +452,18 @@ export default function Dashboard() {
 
     useEffect(() => {
         setSavedAccounts(getInitialSavedAccounts(user));
+    }, [user]);
+
+    useEffect(() => {
+        if (!user) return;
+
+        const reportInstall = (state: ReturnType<typeof getPwaInstallState>) => {
+            if (state.isInstalled) {
+                void reportResidentAppInstall(user, isStandaloneMode() ? 'standalone' : 'appinstalled');
+            }
+        };
+        reportInstall(getPwaInstallState());
+        return subscribePwaInstallState(reportInstall);
     }, [user]);
 
     useEffect(() => {
@@ -1562,15 +1578,23 @@ export default function Dashboard() {
                             )}
                         </div>
                     </div>
-                    <button
-                        type="button"
-                        onClick={handleLogout}
-                        className="resident-header-logout"
-                        aria-label={t.signOut}
-                        title={t.signOut}
-                    >
-                        <LogOut size={18} aria-hidden="true" />
-                    </button>
+                    <div className="resident-header-corner-actions">
+                        <InstallAppControl
+                            language={language}
+                            variant="header"
+                            showFirstTimeHint
+                            openGuideSignal={installGuideSignal}
+                        />
+                        <button
+                            type="button"
+                            onClick={handleLogout}
+                            className="resident-header-logout"
+                            aria-label={t.signOut}
+                            title={t.signOut}
+                        >
+                            <LogOut size={18} aria-hidden="true" />
+                        </button>
+                    </div>
                 </div>
                 <nav className="resident-header-actions" aria-label={t.headerActions}>
                     <button
@@ -1684,6 +1708,15 @@ export default function Dashboard() {
                 </div>
             </div>
 
+
+            {user && (
+                <DashboardPushReminders
+                    key={`push:${user.id}`}
+                    student={user}
+                    language={language}
+                    onOpenInstallGuide={() => setInstallGuideSignal((count) => count + 1)}
+                />
+            )}
 
             {user && <DashboardEmailReminders key={user.id} student={user} language={language} />}
 

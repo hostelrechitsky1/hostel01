@@ -3,3 +3,4 @@ export function getReleasedStudentBookingWeek(now?: Date): {
     end: string;
     weekId: string;
 };
+export function getStudentBookingReleaseTime(week: { end: string }): number;

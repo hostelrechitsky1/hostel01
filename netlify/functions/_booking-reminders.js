@@ -3,7 +3,20 @@ import { getStore } from '@netlify/blobs'
 import { decodeFirestoreDocument, getFirestoreDocument, runFirestoreQueryDocuments } from './_resident-firestore.js'
 import { getReminderPreference } from './_reminder-preferences.js'
 import { buildReminderEmail, sendBrevoEmail } from './_reminder-email.js'
+import {
+  getStudentPushRecord,
+  isPushConfigured,
+  listAllPushSubscriptions,
+  pruneExpiredPushEndpoints,
+} from './_push-subscriptions.js'
+import {
+  buildBookingPushPayload,
+  buildWeeklyReleasePushPayload,
+  sendWebPushToSubscriptions,
+} from './_push-notifications.js'
 import { SLOT_DAY_END_LABEL, SLOT_DAY_END_TIME } from '../../shared/daily-slot-schedule.js'
+import { getVipWeeks } from '../../shared/vip-recurring.js'
+import { getStudentBookingReleaseTime } from '../../shared/student-booking-schedule.js'
 
 const BOOKINGS_COL = 'bookings'
 const DELIVERIES_STORE = 'booking-reminder-deliveries'
@@ -12,6 +25,7 @@ const EARLY_TOLERANCE_MS = 60 * 1000
 const LATE_TOLERANCE_MS = 90 * 1000
 const BOOKING_FIELDS = ['id', 'studentId', 'studentName', 'roomNumber', 'machineId', 'date', 'startTime', 'endTime', 'createdAt']
 const MINUTE_MS = 60 * 1000
+const WEEKLY_RELEASE_BATCH_SIZE = 20
 const reminderTimeFormatter = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/Minsk', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 })
@@ -78,57 +92,120 @@ export const getDueReminderKinds = (booking, nowMs) => {
   })
 }
 
+export const getDueWeeklyReleaseReminder = (nowMs) => {
+  const [currentWeek, nextWeek] = getVipWeeks(new Date(nowMs))
+  const releaseTime = getStudentBookingReleaseTime(currentWeek)
+  const lead = releaseTime - nowMs
+  if (
+    !Number.isFinite(lead)
+    || lead < REMINDER_ADVANCE_MS - LATE_TOLERANCE_MS
+    || lead > REMINDER_ADVANCE_MS
+  ) {
+    return null
+  }
+  return { weekId: nextWeek.weekId, releaseTime }
+}
+
 const deliveryStore = () => getStore({ name: DELIVERIES_STORE, consistency: 'strong' })
 
-const claimDelivery = async (booking, kind, nowMs) => {
-  // A slot ID can be reused after a cancellation. A new booking needs its own reminder.
+const claimDeliveryKey = async (keyParts, metadata) => {
   const deliveryId = createHash('sha256')
-    .update(JSON.stringify([booking.id, booking.studentId, booking.createdAt ?? null, kind]))
+    .update(JSON.stringify(keyParts))
     .digest('hex')
-  const result = await deliveryStore().setJSON(deliveryId, {
-    bookingId: booking.id, kind, claimedAt: nowMs,
-  }, { onlyIfNew: true })
+  const result = await deliveryStore().setJSON(deliveryId, metadata, { onlyIfNew: true })
   return result.modified ? deliveryId : null
 }
+
+const claimDelivery = async (booking, kind, nowMs) => (
+  // A slot ID can be reused after a cancellation. A new booking needs its own reminder.
+  claimDeliveryKey([booking.id, booking.studentId, booking.createdAt ?? null, kind], {
+    bookingId: booking.id, kind, claimedAt: nowMs,
+  })
+)
 
 const releaseDelivery = async (deliveryId) => {
   await deliveryStore().delete(deliveryId)
 }
 
+const isCurrentBookingMatch = (current, booking) => Boolean(
+  current
+  && current.studentId === booking.studentId
+  && current.date === booking.date
+  && current.startTime === booking.startTime
+  && current.endTime === booking.endTime
+  && current.createdAt === booking.createdAt
+)
+
+const dispatchPushToDevice = async ({ studentId, subscription, payload, key, metadata }) => {
+  const deliveryId = await claimDeliveryKey([...key, subscription.endpoint], metadata)
+  if (!deliveryId) return 'skipped'
+
+  let result
+  try {
+    result = await sendWebPushToSubscriptions([subscription], payload)
+  } catch (error) {
+    await releaseDelivery(deliveryId)
+    throw error
+  }
+
+  if (result.sent > 0) return 'sent'
+  if (result.expiredEndpoints.length > 0) {
+    await pruneExpiredPushEndpoints(studentId, result.expiredEndpoints)
+    return 'skipped'
+  }
+  await releaseDelivery(deliveryId)
+  return 'failed'
+}
+
 export const dispatchBookingReminders = async ({ now = new Date() } = {}) => {
   const nowMs = now.getTime()
   const bookingDocs = await getReminderBookingDocuments(nowMs)
-  const summary = { examined: bookingDocs.length, sent: 0, skipped: 0, failed: 0 }
+  const pushEnabled = isPushConfigured()
+  const summary = {
+    examined: bookingDocs.length,
+    sent: 0,
+    skipped: 0,
+    failed: 0,
+    pushSent: 0,
+    pushSkipped: 0,
+    pushFailed: 0,
+  }
 
   for (const document of bookingDocs) {
     const booking = decodeFirestoreDocument(document)
     if (!booking.id || !booking.studentId) continue
     for (const kind of getDueReminderKinds(booking, nowMs)) {
+      let verifiedCurrent
+      const resolveVerifiedCurrent = async () => {
+        if (verifiedCurrent !== undefined) return verifiedCurrent
+        const currentDoc = await getFirestoreDocument(BOOKINGS_COL, booking.id, BOOKING_FIELDS)
+        const current = currentDoc ? decodeFirestoreDocument(currentDoc) : null
+        verifiedCurrent = isCurrentBookingMatch(current, booking) ? current : null
+        return verifiedCurrent
+      }
+
       let deliveryId = null
       try {
         const preference = await getReminderPreference(booking.studentId)
         if (!preference?.enabled || !preference.email) {
           summary.skipped += 1
-          continue
+        } else {
+          deliveryId = await claimDelivery(booking, kind, nowMs)
+          if (!deliveryId) {
+            summary.skipped += 1
+          } else {
+            const current = await resolveVerifiedCurrent()
+            if (!current) {
+              await releaseDelivery(deliveryId)
+              deliveryId = null
+              summary.skipped += 1
+            } else {
+              const email = buildReminderEmail(kind, current)
+              await sendBrevoEmail({ to: preference.email, ...email, tags: [`booking-${kind}-reminder`] })
+              summary.sent += 1
+            }
+          }
         }
-        deliveryId = await claimDelivery(booking, kind, nowMs)
-        if (!deliveryId) {
-          summary.skipped += 1
-          continue
-        }
-        const currentDoc = await getFirestoreDocument(BOOKINGS_COL, booking.id, BOOKING_FIELDS)
-        const current = currentDoc ? decodeFirestoreDocument(currentDoc) : null
-        if (!current || current.studentId !== booking.studentId
-          || current.date !== booking.date || current.startTime !== booking.startTime
-          || current.endTime !== booking.endTime || current.createdAt !== booking.createdAt) {
-          await releaseDelivery(deliveryId)
-          deliveryId = null
-          summary.skipped += 1
-          continue
-        }
-        const email = buildReminderEmail(kind, current)
-        await sendBrevoEmail({ to: preference.email, ...email, tags: [`booking-${kind}-reminder`] })
-        summary.sent += 1
       } catch (error) {
         summary.failed += 1
         console.error('Booking reminder delivery failed', { bookingId: booking.id, kind, error })
@@ -140,7 +217,82 @@ export const dispatchBookingReminders = async ({ now = new Date() } = {}) => {
           }
         }
       }
+
+      if (!pushEnabled) continue
+
+      try {
+        const pushRecord = await getStudentPushRecord(booking.studentId)
+        const subscriptions = Array.isArray(pushRecord?.subscriptions) ? pushRecord.subscriptions : []
+        if (subscriptions.length === 0) {
+          summary.pushSkipped += 1
+          continue
+        }
+
+        const current = await resolveVerifiedCurrent()
+        if (!current) {
+          summary.pushSkipped += 1
+          continue
+        }
+
+        const results = await Promise.allSettled(subscriptions.map((subscription) => {
+          const lang = (subscription.language ?? pushRecord.language) === 'ru' ? 'ru' : 'en'
+          return dispatchPushToDevice({
+            studentId: booking.studentId,
+            subscription,
+            payload: buildBookingPushPayload(kind, current, lang),
+            key: ['push', booking.id, booking.studentId, booking.createdAt ?? null, kind],
+            metadata: { bookingId: booking.id, kind, channel: 'push', claimedAt: nowMs },
+          })
+        }))
+        if (results.some((result) => result.status === 'fulfilled' && result.value === 'sent')) {
+          summary.pushSent += 1
+        } else if (results.every((result) => result.status === 'fulfilled' && result.value === 'skipped')) {
+          summary.pushSkipped += 1
+        }
+        if (results.some((result) => result.status === 'rejected' || result.value === 'failed')) {
+          summary.pushFailed += 1
+        }
+      } catch (error) {
+        summary.pushFailed += 1
+        console.error('Booking push reminder delivery failed', { bookingId: booking.id, kind, error })
+      }
     }
   }
+  return summary
+}
+
+export const dispatchWeeklyReleasePushReminders = async ({ now = new Date() } = {}) => {
+  const nowMs = now.getTime()
+  if (!isPushConfigured()) {
+    return { due: false, sent: 0, skipped: 0, failed: 0 }
+  }
+
+  const due = getDueWeeklyReleaseReminder(nowMs)
+  if (!due) {
+    return { due: false, sent: 0, skipped: 0, failed: 0 }
+  }
+
+  const subscriptions = await listAllPushSubscriptions()
+  const summary = { due: true, weekId: due.weekId, sent: 0, skipped: 0, failed: 0 }
+
+  for (let index = 0; index < subscriptions.length; index += WEEKLY_RELEASE_BATCH_SIZE) {
+    const batch = subscriptions.slice(index, index + WEEKLY_RELEASE_BATCH_SIZE)
+    await Promise.all(batch.map(async (item) => {
+      try {
+        const outcome = await dispatchPushToDevice({
+          studentId: item.studentId,
+          subscription: item.subscription,
+          payload: buildWeeklyReleasePushPayload(due.weekId, item.language),
+          key: ['weekly-release-push', due.weekId],
+          metadata: { weekId: due.weekId, studentId: item.studentId, channel: 'weekly-release-push', claimedAt: nowMs },
+        })
+        summary[outcome] += 1
+      } catch (error) {
+        summary.failed += 1
+        console.error('Weekly release push reminder failed', { weekId: due.weekId, studentId: item.studentId, error })
+      }
+    }))
+  }
+
   return summary
 }

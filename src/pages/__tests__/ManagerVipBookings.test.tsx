@@ -26,6 +26,7 @@ vi.mock('../../services/firestoreService', () => ({
 }));
 vi.mock('../../services/vipRecurringService', () => ({ syncVipRecurringBookings: fixtures.sync }));
 vi.mock('../../components/useAdminDialog', () => ({ useAdminDialog: () => ({ alertDialog: fixtures.alert, confirmDialog: vi.fn(), promptDialog: vi.fn(), dialogNode: null }) }));
+vi.mock('../../components/ManagerAppInstalls', () => ({ default: () => null }));
 vi.mock('../../components/ManagerReminderSubscribers', () => ({ default: () => null }));
 vi.mock('../../utils/useBookingManager', () => ({ useBookingManager: () => ({ verified: true }) }));
 import ManagerPanel from '../ManagerPanel';

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { bookingService } from '../services/bookingService';
-import { Building, ArrowRight, Languages, User } from 'lucide-react';
+import { ArrowRight, Languages, User } from 'lucide-react';
 import { ActionSpinner } from '../components/ActionSpinner';
+import InstallAppControl from '../components/InstallAppControl';
 import type { Student } from '../types';
 import { preloadResidentRoutes } from '../utils/preloadRoutes';
 import { finishResidentPerfSpan, startResidentPerfSpan } from '../utils/performance';
@@ -47,7 +48,7 @@ export default function LoginScreen() {
     const isRussian = language === 'ru';
     const t = isRussian
         ? {
-            portalTitle: 'Портал общежития',
+            portalTitle: 'HostelOne',
             portalSubtitle: 'Только для жильцов общежития',
             switchLanguage: 'English',
             roomLabel: 'Номер комнаты',
@@ -67,7 +68,7 @@ export default function LoginScreen() {
             signInFailed: 'Не удалось войти. Нажмите на своё имя ещё раз.',
         }
         : {
-            portalTitle: 'Hostel Portal',
+            portalTitle: 'HostelOne',
             portalSubtitle: 'Hostel Residents Only',
             switchLanguage: 'Русский',
             roomLabel: 'Room Number',
@@ -223,12 +224,13 @@ export default function LoginScreen() {
                         justifyContent: 'center'
                     }}
                 >
-                    <div className="login-card-toolbar" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
+                    <div className="login-card-toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                        <InstallAppControl language={language} variant="login" />
                         <button
                             type="button"
                             onClick={toggleLanguage}
                             className="glass-button"
-                            style={{ padding: '8px 14px', fontSize: '14px', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                            style={{ padding: '8px 14px', fontSize: '14px', display: 'inline-flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}
                         >
                             <Languages size={16} />
                             {t.switchLanguage}
@@ -237,16 +239,17 @@ export default function LoginScreen() {
 
                     <div className="login-card-intro" style={{ textAlign: 'center', marginBottom: '30px' }}>
                         <div className="login-card-icon" style={{
-                            background: 'rgba(99, 102, 241, 0.2)',
-                            width: '80px',
-                            height: '80px',
-                            borderRadius: '50%',
+                            width: '76px',
+                            height: '76px',
+                            borderRadius: '22px',
+                            overflow: 'hidden',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            margin: '0 auto 20px auto'
+                            margin: '0 auto 20px auto',
+                            boxShadow: '0 12px 28px rgba(15, 23, 42, 0.32)'
                         }}>
-                            <Building size={40} color="var(--primary-text)" />
+                            <img src="/icons/icon-192.png" alt="HostelOne" width={76} height={76} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                         </div>
                         <h1 className="text-gradient login-card-title" style={{ margin: 0, fontSize: '28px' }}>{t.portalTitle}</h1>
                         <p className="login-card-subtitle" style={{ color: 'var(--text-muted)', marginTop: '8px' }}>{t.portalSubtitle}</p>

@@ -1,8 +1,11 @@
-import { dispatchBookingReminders } from './_booking-reminders.js'
+import { dispatchBookingReminders, dispatchWeeklyReleasePushReminders } from './_booking-reminders.js'
 
 const handler = async () => {
-  const summary = await dispatchBookingReminders()
-  console.log('Booking reminders summary', summary)
+  const [bookingSummary, weeklyReleaseSummary] = await Promise.all([
+    dispatchBookingReminders(),
+    dispatchWeeklyReleasePushReminders(),
+  ])
+  console.log('Booking reminders summary', { bookingSummary, weeklyReleaseSummary })
   return new Response(null, { status: 204 })
 }
 

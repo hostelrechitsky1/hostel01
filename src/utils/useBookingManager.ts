@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     browserPopupRedirectResolver,
     browserSessionPersistence,
@@ -65,5 +65,11 @@ export const useBookingManager = () => {
         }
     };
 
-    return { verified, pending, verify, endVerification: () => signOut(auth) };
+    const getIdentity = useCallback(async () => {
+        const user = auth.currentUser;
+        if (!verified || !user?.email) return null;
+        return { email: user.email, token: await user.getIdToken() };
+    }, [auth, verified]);
+
+    return { verified, pending, verify, getIdentity, endVerification: () => signOut(auth) };
 };

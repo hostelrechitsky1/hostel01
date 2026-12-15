@@ -1,4 +1,4 @@
-const VERSION = 'v14'
+const VERSION = 'v16'
 const STATIC_CACHE = `app-static-${VERSION}`
 const BANNER_CACHE = `banner-images-${VERSION}`
 const RESIDENT_API_CACHE = `resident-api-${VERSION}`
@@ -166,4 +166,64 @@ self.addEventListener('fetch', (event) => {
   if (isStaticAssetRequest(requestUrl, request)) {
     event.respondWith(networkFirstStatic(request, STATIC_CACHE))
   }
+})
+
+self.addEventListener('push', (event) => {
+  let payload = {}
+  if (event.data) {
+    try {
+      payload = event.data.json() || {}
+    } catch {
+      try {
+        const text = event.data.text()
+        if (text) payload = { body: text }
+      } catch {
+        payload = {}
+      }
+    }
+  }
+
+  const title = typeof payload.title === 'string' && payload.title ? payload.title : 'HostelOne'
+  const body = typeof payload.body === 'string' ? payload.body : ''
+  const tag = typeof payload.tag === 'string' && payload.tag ? payload.tag : undefined
+  const url = typeof payload.url === 'string' && payload.url ? payload.url : '/'
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/badge-72.png',
+      tag,
+      renotify: Boolean(tag),
+      data: { url },
+    })
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const rawUrl = event.notification?.data?.url
+  let targetUrl = new URL('/', self.location.origin).href
+  if (typeof rawUrl === 'string' && rawUrl.startsWith('/')) {
+    try {
+      const candidate = new URL(rawUrl, self.location.origin)
+      if (candidate.origin === self.location.origin) targetUrl = candidate.href
+    } catch {
+      // Invalid links fall back to the resident dashboard.
+    }
+  }
+
+  event.waitUntil((async () => {
+    const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const exactMatch = windowClients.find((client) => client.url === targetUrl)
+    if (exactMatch) return exactMatch.focus()
+    for (const client of windowClients) {
+      const currentUrl = new URL(client.url)
+      if (currentUrl.origin === self.location.origin && !/^\/(manager|hostel-admin)(\/|$)/.test(currentUrl.pathname)) {
+        const navigated = await client.navigate?.(targetUrl).catch(() => null)
+        if (navigated) return navigated.focus()
+      }
+    }
+    return self.clients.openWindow(targetUrl)
+  })())
 })
