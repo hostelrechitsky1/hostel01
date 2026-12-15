@@ -1,0 +1,283 @@
+.manager-installs {
+  margin-bottom: 24px;
+  padding: 22px;
+  border: 1px solid var(--glass-border);
+  border-radius: 18px;
+  background: var(--glass-bg);
+  box-shadow: 0 14px 34px rgba(4, 8, 29, 0.1);
+}
+
+.manager-installs-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.manager-installs-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 13px;
+  border: 1px solid rgba(119, 115, 255, 0.25);
+  color: var(--primary-text);
+  background: rgba(100, 102, 241, 0.14);
+}
+
+.manager-installs-heading-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.manager-installs-heading h3 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--text-main);
+}
+
+.manager-installs-heading p {
+  margin: 5px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.manager-installs-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.manager-installs-count {
+  padding: 6px 10px;
+  border: 1px solid rgba(129, 140, 248, 0.28);
+  border-radius: 999px;
+  color: var(--primary-text);
+  background: rgba(91, 75, 224, 0.12);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.manager-installs-count--push {
+  border-color: rgba(16, 185, 129, 0.24);
+  background: rgba(16, 185, 129, 0.1);
+  color: var(--success);
+}
+
+.manager-installs-verify-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--primary);
+  color: var(--on-solid);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.manager-installs-verify-btn:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.manager-installs-verify-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.manager-installs-toolbar {
+  display: flex;
+  gap: 10px;
+  margin: 20px 0 14px;
+}
+
+.manager-installs-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 11px;
+  color: var(--text-muted);
+  background: var(--field-bg);
+}
+
+.manager-installs-search:focus-within {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.manager-installs-search input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 14px;
+}
+
+.manager-installs-toolbar > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: 11px;
+  color: var(--text-main);
+  background: var(--glass-button-bg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.manager-installs-toolbar > button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.manager-installs-message {
+  margin: 0;
+  padding: 20px 4px 4px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.manager-installs-error {
+  color: var(--error);
+}
+
+.manager-installs-list {
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.manager-installs-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px;
+  border-top: 1px solid var(--glass-border);
+}
+
+.manager-installs-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 11px;
+  color: var(--primary-text);
+  background: rgba(100, 102, 241, 0.16);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.manager-installs-person {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 3px;
+}
+
+.manager-installs-person strong {
+  overflow: hidden;
+  color: var(--text-main);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.manager-installs-person > span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.manager-installs-device {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.manager-installs-device span {
+  padding: 4px 9px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--field-bg);
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.manager-installs-device small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.manager-installs-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid rgba(129, 140, 248, 0.28);
+  border-radius: 999px;
+  background: rgba(91, 75, 224, 0.1);
+  color: var(--primary-text);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.manager-installs-status--push {
+  border-color: rgba(16, 185, 129, 0.24);
+  background: rgba(16, 185, 129, 0.1);
+  color: var(--success);
+}
+
+@media (max-width: 650px) {
+  .manager-installs {
+    padding: 18px;
+  }
+
+  .manager-installs-heading {
+    flex-wrap: wrap;
+  }
+
+  .manager-installs-badges,
+  .manager-installs-verify-btn {
+    margin-left: 58px;
+  }
+
+  .manager-installs-row {
+    flex-wrap: wrap;
+  }
+
+  .manager-installs-device {
+    order: 3;
+    flex-basis: calc(100% - 48px);
+    margin-left: 48px;
+  }
+
+  .manager-installs-status {
+    margin-left: auto;
+  }
+}

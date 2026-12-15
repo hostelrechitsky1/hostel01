@@ -1,5 +1,11 @@
 # React + TypeScript + Vite
 
+## HostelOne push notifications
+
+Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` in the production Netlify environment for Functions, then deploy. Generate a fresh pair with `npx web-push generate-vapid-keys --json` and store the private key only in Netlify. Set the subject to a monitored `mailto:` contact.
+
+After deployment, install HostelOne from the browser and sign in with a test resident. On iPhone or iPad, open the app from the Home Screen. Turn on push alerts and use **Send test** to check delivery. The manager who verifies with Google can see the resident under **App downloads**.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

@@ -25,6 +25,7 @@ import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import { useAdminDialog } from '../components/useAdminDialog';
 import ManagerReminderSubscribers from '../components/ManagerReminderSubscribers';
+import ManagerAppInstalls from '../components/ManagerAppInstalls';
 import { toast } from 'sonner';
 import { addMinutesToTimeString, getAutoOpenWindowDisplay, getBelarusNow } from '../utils/time';
 import { getVipRuleDate, getVipRuleProblem, getVipSlotId, getVipWeeks } from '../../shared/vip-recurring.js';
@@ -1431,6 +1432,14 @@ export default function ManagerPanel() {
                     {students.length === 0 && <div className="p-4 text-center">No students found. Seed DB?</div>}
                 </div>
             </section>
+
+            <ManagerAppInstalls
+                students={students}
+                getManagerIdentity={bookingManager.getIdentity}
+                verified={bookingManager.verified}
+                onVerify={bookingManager.verify}
+                verifyPending={bookingManager.pending}
+            />
 
             {sessionStorage.getItem('manager_auth') === 'true' && <ManagerReminderSubscribers students={students} />}
 

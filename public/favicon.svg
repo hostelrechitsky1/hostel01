@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="h1-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="52%" stop-color="#2b2478" />
+      <stop offset="100%" stop-color="#5b4be0" />
+    </linearGradient>
+    <linearGradient id="h1-fg" x1="16" y1="16" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#dbeafe" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#h1-bg)" />
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="#a5b4fc" stroke-opacity="0.24" stroke-width="1.5" />
+  <path d="M15 18.5C15 17.6716 15.6716 17 16.5 17H20.5C21.3284 17 22 17.6716 22 18.5V28.5H31V18.5C31 17.6716 31.6716 17 32.5 17H36.5C37.3284 17 38 17.6716 38 18.5V45.5C38 46.3284 37.3284 47 36.5 47H32.5C31.6716 47 31 46.3284 31 45.5V35H22V45.5C22 46.3284 21.3284 47 20.5 47H16.5C15.6716 47 15 46.3284 15 45.5V18.5Z" fill="url(#h1-fg)" />
+  <path d="M43.2 21.8L47.5 17.6C48.1 17 49 17.4 49 18.3V45.5C49 46.3284 48.3284 47 47.5 47H43.5C42.6716 47 42 46.3284 42 45.5V24.8L40.3 26.2C39.6 26.8 38.6 26.3 38.6 25.4V23.3C38.6 22.8 38.8 22.3 39.2 22L43.2 21.8Z" fill="url(#h1-fg)" />
+</svg>

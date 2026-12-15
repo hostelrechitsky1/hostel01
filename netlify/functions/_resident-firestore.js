@@ -19,11 +19,11 @@ const withApiKey = (path) => {
   return `${FIRESTORE_BASE_URL}${path}${separator}key=${FIRESTORE_API_KEY}`
 }
 
-const fetchFirestoreJson = async (path, init, allowNotFound = false) => {
+const fetchFirestoreJson = async (path, init, ignoredStatuses = []) => {
   ensureFirestoreRestConfig()
 
   const response = await fetch(withApiKey(path), init)
-  if (allowNotFound && response.status === 404) {
+  if (ignoredStatuses.includes(response.status)) {
     return null
   }
 
@@ -166,11 +166,16 @@ export const listFirestoreCollectionDocuments = async (collectionId, pageSize = 
   return documents
 }
 
-export const getFirestoreDocument = async (collectionId, documentId, fieldPaths = []) => {
+export const getFirestoreDocument = async (collectionId, documentId, fieldPaths = [], { idToken } = {}) => {
   const params = new URLSearchParams()
   appendFieldMaskParams(params, fieldPaths)
   const maskQuery = params.toString()
-  return fetchFirestoreJson(`/${collectionId}/${encodeURIComponent(documentId)}${maskQuery ? `?${maskQuery}` : ''}`, undefined, true)
+  const init = idToken ? { headers: { Authorization: `Bearer ${idToken}` } } : undefined
+  return fetchFirestoreJson(
+    `/${collectionId}/${encodeURIComponent(documentId)}${maskQuery ? `?${maskQuery}` : ''}`,
+    init,
+    idToken ? [401, 403, 404] : [404],
+  )
 }
 
 export const runFirestoreQueryDocuments = async ({

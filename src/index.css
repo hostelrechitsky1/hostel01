@@ -90,6 +90,13 @@ body {
   touch-action: pan-y;
 }
 
+@media (display-mode: standalone) {
+  body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
 @media (hover: hover) and (pointer: fine) {
   body {
     background-attachment: fixed;
@@ -845,20 +852,40 @@ select option {
 
 .resident-header-accounts:hover { color: #d9e0ff; }
 
+.resident-header-corner-actions {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: 8px;
+  margin: -3px -3px 0 0;
+  flex-shrink: 0;
+}
+
+.resident-header-install,
 .resident-header-logout {
   display: grid;
   place-items: center;
-  align-self: start;
   width: 44px;
   height: 44px;
-  margin: -3px -3px 0 0;
   padding: 0;
   border: 1px solid rgba(166, 183, 226, 0.1);
   border-radius: 12px;
   background: rgba(197, 209, 244, 0.035);
   color: #94a2bf;
   cursor: pointer;
-  transition: background 160ms ease, color 160ms ease;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.resident-header-install {
+  border-color: rgba(129, 140, 248, 0.28);
+  background: rgba(91, 75, 224, 0.14);
+  color: #c7d2fe;
+}
+
+.resident-header-install:hover {
+  background: rgba(91, 75, 224, 0.24);
+  border-color: rgba(165, 180, 252, 0.45);
+  color: #eef2ff;
 }
 
 .resident-header-logout:hover { background: rgba(248, 113, 113, 0.09); color: #fda4af; }
@@ -1550,6 +1577,18 @@ select option {
     border-color: var(--glass-border);
   }
 
+  .resident-header-install {
+    background: rgba(79, 70, 229, 0.1);
+    border-color: rgba(79, 70, 229, 0.26);
+    color: var(--primary-text);
+  }
+
+  .resident-header-install:hover {
+    background: rgba(79, 70, 229, 0.18);
+    border-color: rgba(79, 70, 229, 0.42);
+    color: var(--primary-hover);
+  }
+
   .resident-header-action--slots,
   .resident-header-action--slots > svg { color: var(--success); }
 
@@ -2004,6 +2043,25 @@ select option {
     padding: 28px 20px !important;
     border-radius: 24px !important;
     justify-content: flex-start !important;
+  }
+}
+
+@media (display-mode: standalone) and (max-width: 767px) {
+  .login-left {
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .resident-header-corner-actions {
+    gap: 6px;
+  }
+
+  .resident-header-install,
+  .resident-header-logout {
+    width: 40px;
+    height: 40px;
   }
 }
 
