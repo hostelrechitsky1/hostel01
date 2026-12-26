@@ -1,6 +1,7 @@
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
-import type { Booking, Feedback, Machine } from '../types';
+import type { AppSettings, Booking, Feedback, Machine } from '../types';
+import { normalizeAppSettings } from './residentFirestoreService';
 import {
     CACHE_MAX_AGE_MS,
     filterFeedbacksForResident,
@@ -21,11 +22,25 @@ const MACHINES_COL = 'machines';
 const BOOKINGS_COL = 'bookings';
 
 export const residentLiveService = {
-    subscribeToMachines(callback: (machines: Machine[]) => void, onError?: (error: unknown) => void): () => void {
-        hydrateResidentCache(residentCacheKeys.machines, CACHE_MAX_AGE_MS.machines, callback);
+    subscribeToSettings(callback: (settings: AppSettings) => void, onError?: (error: unknown) => void): () => void {
+        return onSnapshot(doc(db, 'settings', 'config'), { includeMetadataChanges: true }, (snapshot) => {
+            if (snapshot.metadata.fromCache) return;
+            const settings = normalizeAppSettings(snapshot.data());
+            writeResidentCache(residentCacheKeys.settings, settings);
+            callback(settings);
+        }, onError);
+    },
+
+    subscribeToMachines(
+        callback: (machines: Machine[]) => void,
+        onError?: (error: unknown) => void,
+        { serverOnly = false } = {}
+    ): () => void {
+        if (!serverOnly) hydrateResidentCache(residentCacheKeys.machines, CACHE_MAX_AGE_MS.machines, callback);
 
         const machinesQuery = collection(db, MACHINES_COL);
-        return onSnapshot(machinesQuery, (snapshot) => {
+        return onSnapshot(machinesQuery, { includeMetadataChanges: serverOnly }, (snapshot) => {
+            if (serverOnly && snapshot.metadata.fromCache) return;
             const machines = sortMachines(snapshot.docs.map((machineDoc) => machineDoc.data() as Machine));
             writeResidentCache(residentCacheKeys.machines, machines);
             callback(machines);
@@ -63,7 +78,8 @@ export const residentLiveService = {
     subscribeToBookingsForDate(
         date: string,
         callback: (bookings: Booking[]) => void,
-        onError?: (error: unknown) => void
+        onError?: (error: unknown) => void,
+        { serverOnly = false } = {}
     ): () => void {
         const normalizedDate = date.trim();
         if (!normalizedDate) {
@@ -72,10 +88,11 @@ export const residentLiveService = {
         }
 
         const cacheKey = getBookingsByDateCacheKey(normalizedDate);
-        hydrateResidentCache(cacheKey, CACHE_MAX_AGE_MS.bookingsByWeek, callback);
+        if (!serverOnly) hydrateResidentCache(cacheKey, CACHE_MAX_AGE_MS.bookingsByWeek, callback);
 
         const bookingsQuery = query(collection(db, BOOKINGS_COL), where('date', '==', normalizedDate));
-        return onSnapshot(bookingsQuery, (snapshot) => {
+        return onSnapshot(bookingsQuery, { includeMetadataChanges: serverOnly }, (snapshot) => {
+            if (serverOnly && snapshot.metadata.fromCache) return;
             const bookings = sortBookingsChronologically(snapshot.docs.map((bookingDoc) => bookingDoc.data() as Booking));
             writeResidentCache(cacheKey, bookings);
             callback(bookings);

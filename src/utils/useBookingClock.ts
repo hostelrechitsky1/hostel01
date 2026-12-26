@@ -1,36 +1,33 @@
 import { useEffect, useState } from 'react';
-import { getNextAutoOpenDate } from './time';
 
 export const useBookingClock = () => {
     const [now, setNow] = useState(() => new Date());
 
     useEffect(() => {
-        let openingTimer: number;
+        let minuteTimer: number;
         const refreshClock = () => setNow(new Date());
-        const scheduleOpening = () => {
-            const current = new Date();
-            const opening = getNextAutoOpenDate(current);
-            const delay = opening.getTime() - current.getTime();
-            if (delay <= 0) return;
-            openingTimer = window.setTimeout(() => {
+        // Slot boundaries and Saturday's release are exact minutes, independent
+        // of the seconds at which the resident opened the page.
+        const scheduleMinute = () => {
+            window.clearTimeout(minuteTimer);
+            if (document.hidden) return;
+            minuteTimer = window.setTimeout(() => {
                 refreshClock();
-                scheduleOpening();
-            }, delay);
+                scheduleMinute();
+            }, 60_000 - Date.now() % 60_000);
         };
         const refreshWhenVisible = () => {
-            if (document.visibilityState === 'visible') refreshClock();
+            if (!document.hidden) refreshClock();
+            scheduleMinute();
         };
-
-        scheduleOpening();
-        const minuteTimer = window.setInterval(refreshWhenVisible, 60_000);
+        scheduleMinute();
         document.addEventListener('visibilitychange', refreshWhenVisible);
-        window.addEventListener('focus', refreshClock);
+        window.addEventListener('focus', refreshWhenVisible);
 
         return () => {
-            window.clearTimeout(openingTimer);
-            window.clearInterval(minuteTimer);
+            window.clearTimeout(minuteTimer);
             document.removeEventListener('visibilitychange', refreshWhenVisible);
-            window.removeEventListener('focus', refreshClock);
+            window.removeEventListener('focus', refreshWhenVisible);
         };
     }, []);
 

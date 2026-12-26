@@ -249,7 +249,7 @@ export default function LoginScreen() {
                             margin: '0 auto 20px auto',
                             boxShadow: '0 12px 28px rgba(15, 23, 42, 0.32)'
                         }}>
-                            <img src="/icons/icon-192.png" alt="HostelOne" width={76} height={76} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                            <img src="/icons/icon-192.png?v=2" alt="HostelOne" width={76} height={76} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                         </div>
                         <h1 className="text-gradient login-card-title" style={{ margin: 0, fontSize: '28px' }}>{t.portalTitle}</h1>
                         <p className="login-card-subtitle" style={{ color: 'var(--text-muted)', marginTop: '8px' }}>{t.portalSubtitle}</p>

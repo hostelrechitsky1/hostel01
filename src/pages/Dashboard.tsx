@@ -4,16 +4,18 @@ import { bookingService } from '../services/bookingService';
 import { readBrowserStorage, removeBrowserStorage, writeBrowserStorage } from '../utils/browserStorage';
 import { DEFAULT_APP_SETTINGS, residentFirestoreService } from '../services/residentFirestoreService';
 import { getBookingsByWeeksCacheKey, readStaleResidentCache } from '../services/residentCache';
+import { applyBookingChanges, reconcileWeekBookings, subscribeToBookingChanges } from '../services/residentBookingCache';
 import { residentSnapshotService } from '../services/residentSnapshotService';
 import type { Machine, Booking, Banner, AppSettings, Student } from '../types';
 import { LogOut, AlertCircle, AlertTriangle, Info, Activity, ChevronDown, Check, Clock, Languages, CalendarSearch, UserPlus, Building2, X, WashingMachine as Washer } from 'lucide-react';
 import BannerCarousel from '../components/BannerCarousel';
 import { DataLoadNotice } from '../components/DataLoadNotice';
 import { warmBannerImages } from '../utils/bannerImages';
-import { addBelarusDays, formatBelarusClockLabel, formatBelarusDate, getBelarusDate, getBelarusWeekStart, getBelarusWeekday, getBelarusWeekId, parseBelarusDateTime } from '../utils/time';
+import { addBelarusDays, formatBelarusClockLabel, formatBelarusDate, getBelarusDate, getBelarusNow, getBelarusWeekStart, getBelarusWeekday, getBelarusWeekId, parseBelarusDateTime } from '../utils/time';
 import { preloadBookingRoute, preloadWeeklySlotsRoute } from '../utils/preloadRoutes';
 import { useSlowLoadFlag } from '../utils/useSlowLoadFlag';
 import { useBookingClock } from '../utils/useBookingClock';
+import { useDashboardStatus } from '../utils/useDashboardStatus';
 import { getReleasedStudentBookingWeek } from '../../shared/student-booking-schedule.js';
 import { useViewportActivation } from '../utils/useViewportActivation';
 import { warmResidentAppData } from '../utils/warmResidentApp';
@@ -254,6 +256,7 @@ export default function Dashboard() {
     const roommateHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const suppressRoommateClickRef = useRef(false);
     const bookingClock = useBookingClock();
+    const today = formatBelarusDate(getBelarusDate(bookingClock));
     const currentWeekStartKey = formatBelarusDate(getBelarusWeekStart(getBelarusDate(bookingClock)));
     const dashboardWeekIds = useMemo(() => {
         const currentWeekStart = parseBelarusDateTime(currentWeekStartKey);
@@ -285,17 +288,25 @@ export default function Dashboard() {
     const hasCachedMachines = cachedMachines !== undefined;
     const hasCachedWeekBookings = cachedWeekBookings !== undefined;
     const hasCachedRecentBookings = cachedRecentBookings !== undefined;
-    const [machines, setMachines] = useState<Machine[]>(() => cachedMachines ?? DASHBOARD_FALLBACK_MACHINES);
-    const [weekBookings, setWeekBookings] = useState<Booking[]>(() => cachedWeekBookings ?? []);
+    const [snapshotMachines, setMachines] = useState<Machine[]>(() => cachedMachines ?? DASHBOARD_FALLBACK_MACHINES);
+    const [snapshotBookings, setWeekBookings] = useState<Booking[]>(() => cachedWeekBookings ?? []);
     const [recentBookings, setRecentBookings] = useState<Booking[]>(() => cachedRecentBookings ?? []);
     const [banners, setBanners] = useState<Banner[]>(() => cachedBanners ?? []);
     const [bannersLoading, setBannersLoading] = useState(() => cachedBanners === undefined);
     const [loading, setLoading] = useState(() => Boolean(userId) && !hasCachedMachines && !hasCachedWeekBookings);
     const [recentBookingsLoading, setRecentBookingsLoading] = useState(() => Boolean(userId) && !hasCachedRecentBookings);
     const [recentBookingsHydrated, setRecentBookingsHydrated] = useState(() => hasCachedRecentBookings);
-    const [settings, setSettings] = useState<AppSettings>(() => cachedSettings ?? DEFAULT_APP_SETTINGS);
+    const [snapshotSettings, setSettings] = useState<AppSettings>(() => cachedSettings ?? DEFAULT_APP_SETTINGS);
     const [scheduleLoaded, setScheduleLoaded] = useState(() => cachedSettings !== undefined);
     const [reloadKey, setReloadKey] = useState(0);
+    const live = useDashboardStatus(Boolean(userId), today, reloadKey);
+    const settings = live.settings ?? snapshotSettings;
+    const machines = live.machines ?? snapshotMachines;
+    const weekBookings = useMemo(() => {
+        if (!live.today) return snapshotBookings;
+        const otherDates = snapshotBookings.filter(booking => booking.date !== today);
+        return reconcileWeekBookings([...otherDates, ...live.today], dashboardWeekIds);
+    }, [dashboardWeekIds, live.today, snapshotBookings, today]);
     const [loadIssue, setLoadIssue] = useState<'saved' | 'error' | null>(null);
     const [loadErrorMessage, setLoadErrorMessage] = useState<string | null>(null);
     const [installGuideSignal, setInstallGuideSignal] = useState(0);
@@ -738,9 +749,17 @@ export default function Dashboard() {
 
         window.addEventListener('focus', handleFocusRefresh);
         document.addEventListener('visibilitychange', handleFocusRefresh);
+        // Today's occupancy is live. Reuse the shared weekly snapshot until its
+        // normal expiry rather than opening a two-week listener per resident.
+        const refreshWeek = window.setInterval(() => {
+            if (!document.hidden && !residentFirestoreService.getCachedBookingsForWeekIds(dashboardWeekIds)) {
+                loadSnapshot();
+            }
+        }, 60_000);
 
         return () => {
             isMounted = false;
+            window.clearInterval(refreshWeek);
             window.removeEventListener('focus', handleFocusRefresh);
             document.removeEventListener('visibilitychange', handleFocusRefresh);
         };
@@ -776,16 +795,31 @@ export default function Dashboard() {
 
     const { start: releasedWeekStartKey, weekId: releasedWeekId } = getReleasedStudentBookingWeek(bookingClock);
 
+    // Residents can return from Weekly Slots before the booking request finishes.
+    useEffect(() => subscribeToBookingChanges(() => {
+        setWeekBookings(current => reconcileWeekBookings(current, dashboardWeekIds));
+    }), [dashboardWeekIds]);
+
+    const residentBookings = useMemo(() => {
+        const bySlot = new Map<string, Booking>();
+        const history = live.today ? recentBookings.filter(booking => booking.date !== today) : recentBookings;
+        for (const booking of [...history, ...weekBookings]) {
+            const previous = bySlot.get(booking.id);
+            if (!previous || booking.createdAt >= previous.createdAt) bySlot.set(booking.id, booking);
+        }
+        const isResident = (booking: Booking) => booking.studentId === userId;
+        return applyBookingChanges([...bySlot.values()], isResident).filter(isResident);
+    }, [live.today, recentBookings, today, userId, weekBookings]);
+    const bookedThisWeek = residentBookings.some(booking => booking.weekId === releasedWeekId);
+
     useEffect(() => {
         if (!userId || !scheduleLoaded) return;
-        const isBooked = weekBookings.some((booking) => (
-            booking.studentId === userId && booking.weekId === releasedWeekId
-        ));
-        writeBrowserStorage('local', `${BOOKED_WEEK_STORAGE_PREFIX}${userId}`, isBooked ? releasedWeekId : '');
-    }, [releasedWeekId, scheduleLoaded, userId, weekBookings]);
+        writeBrowserStorage('local', `${BOOKED_WEEK_STORAGE_PREFIX}${userId}`, bookedThisWeek ? releasedWeekId : '');
+    }, [bookedThisWeek, releasedWeekId, scheduleLoaded, userId]);
+
     const slotDurationMinutes = useMemo(() => getSlotDurationMinutes(settings), [settings]);
     const maintenanceDay = settings.maintenanceDay ?? 3;
-    const availableMachines = machines.filter(machine => machine.status === 'available');
+    const availableMachines = useMemo(() => machines.filter(machine => machine.status === 'available'), [machines]);
     const showLaundryHoursNotice = scheduleLoaded && maintenanceDay === 3 && slotDurationMinutes === 60
         && availableMachines.length === 1 && availableMachines[0].id === '3'
         && bookingClock.getTime() < LAUNDRY_HOURS_NOTICE_END;
@@ -815,21 +849,27 @@ export default function Dashboard() {
 
     const slotCapacity = useMemo(() => {
         if (!scheduleLoaded) return null;
-        const activeMachineIds = new Set(machines.filter(m => m.status === 'available').map(m => m.id));
+        const now = getBelarusNow(bookingClock);
         const start = parseBelarusDateTime(releasedWeekStartKey);
-        const weekDates = Array.from({ length: 7 }, (_, i) => addBelarusDays(start, i));
-        const schedule = new Map(weekDates.map(date => [
-            formatBelarusDate(date),
-            getDailyTimeSlots(getBelarusWeekday(date), { maintenanceDay, slotDurationMinutes }),
-        ]));
-        const totalSlots = [...schedule.values()].reduce((total, slots) => total + slots.length * activeMachineIds.size, 0);
-        const bookedInTargetWeek = weekBookings.filter(
-            b => b.weekId === releasedWeekId && activeMachineIds.has(b.machineId) && schedule.get(b.date)?.includes(b.startTime)
-        ).length;
-        const remainingSlots = Math.max(totalSlots - bookedInTargetWeek, 0);
+        const booked = new Set(weekBookings.map(b => `${b.date}_${b.machineId}_${b.startTime}`));
+        let totalSlots = 0;
+        let remainingSlots = 0;
+
+        for (let offset = 0; offset < 7; offset += 1) {
+            const day = addBelarusDays(start, offset);
+            const date = formatBelarusDate(day);
+            const slots = getDailyTimeSlots(getBelarusWeekday(day), { maintenanceDay, slotDurationMinutes });
+            totalSlots += slots.length * availableMachines.length;
+            for (const time of slots) {
+                if (parseBelarusDateTime(date, time) <= now) continue;
+                for (const machine of availableMachines) {
+                    if (!booked.has(`${date}_${machine.id}_${time}`)) remainingSlots++;
+                }
+            }
+        }
 
         return { totalSlots, remainingSlots };
-    }, [scheduleLoaded, releasedWeekId, releasedWeekStartKey, machines, maintenanceDay, slotDurationMinutes, weekBookings]);
+    }, [scheduleLoaded, bookingClock, releasedWeekStartKey, availableMachines, maintenanceDay, slotDurationMinutes, weekBookings]);
 
     const handleLogout = () => {
         bookingService.logout();
@@ -1006,16 +1046,10 @@ export default function Dashboard() {
         setReloadKey((current) => current + 1);
     };
 
-    const hasBookedForReleasedWeek = scheduleLoaded
-        ? weekBookings.some((booking) => (
-            booking.studentId === userId && booking.weekId === releasedWeekId
-        ))
-        : (
-            knownBookedWeekId === releasedWeekId
-            || staleWeekBookings.some((booking) => (
-                booking.studentId === userId && booking.weekId === releasedWeekId
-            ))
-        );
+    const hasBookedForReleasedWeek = bookedThisWeek || (!scheduleLoaded && (
+        knownBookedWeekId === releasedWeekId
+        || staleWeekBookings.some(booking => booking.studentId === userId && booking.weekId === releasedWeekId)
+    ));
 
     let mainActionLabel = t.bookNow;
     let mainActionSubtitle = t.bookSubtitle;
@@ -1771,11 +1805,11 @@ export default function Dashboard() {
                             key={userId}
                             user={user}
                             machines={machines}
-                            recentBookings={recentBookings}
+                            recentBookings={residentBookings}
                             recentBookingsLoading={shouldShowRecentBookingsLoading}
                             settings={settings}
                             now={bookingClock}
-                            releasedWeekStart={scheduleLoaded ? releasedWeekStartKey : null}
+                            releasedWeekStart={releasedWeekStartKey}
                             isRussian={isRussian}
                             onBookingCancelled={handleResidentBookingCancelled}
                         />

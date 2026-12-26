@@ -275,7 +275,7 @@ export default function InstallAppControl({
         <div className="install-guide-dialog__header">
           <div className="install-guide-dialog__app">
             <img
-              src="/icons/icon-192.png"
+              src="/icons/icon-192.png?v=2"
               alt="HostelOne"
               width={48}
               height={48}

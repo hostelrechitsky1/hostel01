@@ -2,14 +2,13 @@ import type { AppSettings, Banner, Booking, Machine } from '../types';
 import { DEFAULT_APP_SETTINGS, residentFirestoreService } from './residentFirestoreService';
 import {
     getBookingsByDateCacheKey,
-    CACHE_MAX_AGE_MS,
     getBookingsByWeeksCacheKey,
     getStudentBookingsCacheKey,
     normalizeWeekIdsForResidentCache,
-    readResidentCache,
     residentCacheKeys,
     writeResidentCache,
 } from './residentCache';
+import { reconcileStudentBookings, reconcileWeekBookings } from './residentBookingCache';
 import { residentBootstrapService } from './residentBootstrapService';
 
 export type ResidentCoreSnapshot = {
@@ -21,25 +20,6 @@ export type ResidentCoreSnapshot = {
 };
 
 const inFlightResidentSnapshots = new Map<string, Promise<ResidentCoreSnapshot>>();
-const RESIDENT_SNAPSHOT_CACHE_PREFIX = 'resident:snapshot';
-
-const getResidentSnapshotMaxAge = (includeBanners: boolean, includeRecentBookings: boolean) => {
-    const cacheCandidates = [
-        CACHE_MAX_AGE_MS.settings,
-        CACHE_MAX_AGE_MS.machines,
-        CACHE_MAX_AGE_MS.bookingsByWeek,
-    ];
-
-    if (includeBanners) {
-        cacheCandidates.push(CACHE_MAX_AGE_MS.banners);
-    }
-
-    if (includeRecentBookings) {
-        cacheCandidates.push(CACHE_MAX_AGE_MS.recentStudentBookings);
-    }
-
-    return Math.min(...cacheCandidates);
-};
 
 const buildSnapshotKey = ({
     weekIds,
@@ -54,14 +34,15 @@ const buildSnapshotKey = ({
 }) => {
     const normalizedWeekIds = normalizeWeekIdsForResidentCache(weekIds);
     return [
-        RESIDENT_SNAPSHOT_CACHE_PREFIX,
         normalizedWeekIds.join('|'),
         includeBanners ? 'banners' : 'no-banners',
         includeRecentBookings ? `recent:${studentId ?? 'anon'}` : 'no-recent',
     ].join('::');
 };
 
-const buildCachedResidentSnapshot = ({
+// Derive each view from the resource caches so a live update or mutation
+// cannot be shadowed by an older copy of the entire dashboard.
+const getCachedResidentSnapshot = ({
     weekIds,
     includeBanners,
     includeRecentBookings,
@@ -72,6 +53,7 @@ const buildCachedResidentSnapshot = ({
     includeRecentBookings: boolean;
     studentId?: string;
 }): ResidentCoreSnapshot | undefined => {
+    if (!weekIds.length) return undefined;
     const settings = residentFirestoreService.getCachedSettings();
     const machines = residentFirestoreService.getCachedMachines();
     const weekBookings = residentFirestoreService.getCachedBookingsForWeekIds(weekIds);
@@ -107,48 +89,6 @@ const buildCachedResidentSnapshot = ({
     return snapshot;
 };
 
-const getCachedResidentSnapshot = ({
-    weekIds,
-    includeBanners,
-    includeRecentBookings,
-    studentId,
-}: {
-    weekIds: string[];
-    includeBanners: boolean;
-    includeRecentBookings: boolean;
-    studentId?: string;
-}) => {
-    const normalizedWeekIds = normalizeWeekIdsForResidentCache(weekIds);
-    if (normalizedWeekIds.length === 0) {
-        return undefined;
-    }
-
-    const cacheKey = buildSnapshotKey({
-        weekIds: normalizedWeekIds,
-        includeBanners,
-        includeRecentBookings,
-        studentId,
-    });
-    const maxAgeMs = getResidentSnapshotMaxAge(includeBanners, includeRecentBookings);
-    const cachedSnapshot = readResidentCache<ResidentCoreSnapshot>(cacheKey, maxAgeMs);
-    if (cachedSnapshot) {
-        return cachedSnapshot;
-    }
-
-    const derivedSnapshot = buildCachedResidentSnapshot({
-        weekIds: normalizedWeekIds,
-        includeBanners,
-        includeRecentBookings,
-        studentId,
-    });
-
-    if (derivedSnapshot) {
-        writeResidentCache(cacheKey, derivedSnapshot);
-    }
-
-    return derivedSnapshot;
-};
-
 const persistResidentSnapshot = ({
     weekIds,
     includeBanners,
@@ -166,16 +106,6 @@ const persistResidentSnapshot = ({
     if (normalizedWeekIds.length === 0) {
         return;
     }
-
-    writeResidentCache(
-        buildSnapshotKey({
-            weekIds: normalizedWeekIds,
-            includeBanners,
-            includeRecentBookings,
-            studentId,
-        }),
-        snapshot
-    );
 
     writeResidentCache(residentCacheKeys.settings, snapshot.settings);
     writeResidentCache(residentCacheKeys.machines, snapshot.machines);
@@ -257,7 +187,15 @@ const getResidentCoreSnapshot = async ({
         return existingSnapshot;
     }
 
-    const cacheSnapshot = (snapshot: ResidentCoreSnapshot) => {
+    const cacheSnapshot = (incoming: ResidentCoreSnapshot) => {
+        const snapshot = {
+            ...incoming,
+            weekBookings: reconcileWeekBookings(incoming.weekBookings, normalizedWeekIds),
+        };
+        if (studentId && incoming.recentBookings) {
+            snapshot.recentBookings = reconcileStudentBookings(incoming.recentBookings, studentId);
+        }
+
         persistResidentSnapshot({
             weekIds: normalizedWeekIds,
             includeBanners,

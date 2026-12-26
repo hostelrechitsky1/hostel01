@@ -62,7 +62,7 @@ const loadFirestoreLiteClient = () => {
     return firestoreLiteClientPromise;
 };
 
-const normalizeAppSettings = (settings: Partial<AppSettings> | null | undefined): AppSettings => {
+export const normalizeAppSettings = (settings: Partial<AppSettings> | null | undefined): AppSettings => {
     const data = settings ?? {};
 
     return {

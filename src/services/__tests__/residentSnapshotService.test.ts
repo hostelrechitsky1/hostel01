@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APP_SETTINGS, clearResidentCacheByPrefix } from '../residentCache';
+import { recordBookingChange } from '../residentBookingCache';
 import { residentSnapshotService } from '../residentSnapshotService';
 
 const { getSnapshot, firestore } = vi.hoisted(() => ({
@@ -9,21 +10,25 @@ const { getSnapshot, firestore } = vi.hoisted(() => ({
         getMachines: vi.fn(),
         getBookingsForWeekIds: vi.fn(),
         getBanners: vi.fn(),
-        getCachedSettings: vi.fn(),
-        getCachedMachines: vi.fn(),
-        getCachedBookingsForWeekIds: vi.fn(),
-        getCachedBanners: vi.fn(),
     },
 }));
 
 vi.mock('../residentBootstrapService', () => ({ residentBootstrapService: { getSnapshot } }));
-vi.mock('../residentFirestoreService', async () => ({
-    DEFAULT_APP_SETTINGS: (await import('../residentCache')).DEFAULT_APP_SETTINGS,
-    residentFirestoreService: firestore,
-}));
+vi.mock('../residentFirestoreService', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../residentFirestoreService')>();
+    return {
+        ...actual,
+        residentFirestoreService: { ...actual.residentFirestoreService, ...firestore },
+    };
+});
 
 const weekIds = ['2026-W45', '2026-W46'];
 const snapshot = { settings: DEFAULT_APP_SETTINGS, machines: [], weekBookings: [], banners: [] };
+
+const booking = {
+    id: '2026-11-09_1_10-30', studentId: 'student', weekId: weekIds[1], date: '2026-11-09',
+    startTime: '10:30', endTime: '12:00', machineId: '1', createdAt: 123,
+};
 
 beforeEach(() => {
     vi.resetAllMocks();
@@ -44,6 +49,29 @@ describe('resident dashboard data loading', () => {
         expect(firestore.getMachines).not.toHaveBeenCalled();
         expect(firestore.getBookingsForWeekIds).not.toHaveBeenCalled();
         expect(firestore.getBanners).not.toHaveBeenCalled();
+    });
+
+    it('keeps a confirmation when an earlier warmup finishes late', async () => {
+        getSnapshot.mockResolvedValue({ ...snapshot, recentBookings: [] });
+        const pending = residentSnapshotService.getWarmSnapshot(weekIds, booking.studentId, true);
+        recordBookingChange('create', booking);
+
+        await expect(pending).resolves.toMatchObject({ weekBookings: [booking], recentBookings: [booking] });
+        expect(residentSnapshotService.getCachedBookingSnapshot(weekIds)?.weekBookings).toEqual([booking]);
+        expect(residentSnapshotService.getCachedWarmSnapshot(weekIds, booking.studentId, true)?.recentBookings).toEqual([booking]);
+        expect(getSnapshot).toHaveBeenCalledOnce();
+    });
+
+    it('ignores a stale cancelled booking but preserves a new occupant of the same slot', async () => {
+        const replacement = { ...booking, studentId: 'roommate', createdAt: booking.createdAt + 1 };
+        recordBookingChange('cancel', booking);
+        getSnapshot.mockResolvedValueOnce({ ...snapshot, weekBookings: [booking], recentBookings: [booking] });
+        await expect(residentSnapshotService.getWarmSnapshot(weekIds, booking.studentId, true))
+            .resolves.toMatchObject({ weekBookings: [], recentBookings: [] });
+
+        getSnapshot.mockResolvedValueOnce({ ...snapshot, weekBookings: [replacement], recentBookings: [replacement] });
+        await expect(residentSnapshotService.getWarmSnapshot(weekIds, replacement.studentId, true))
+            .resolves.toMatchObject({ weekBookings: [replacement], recentBookings: [replacement] });
     });
 
     it('loads the same dashboard data directly when bootstrap fails', async () => {

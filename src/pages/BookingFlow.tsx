@@ -533,10 +533,7 @@ export default function BookingFlow() {
             const result = await residentMutationsService.createBooking(bookingData);
             if (result.success) {
                 bookingSucceeded = true;
-                const createdBooking = result.booking ?? {
-                    ...bookingData,
-                    id: `${bookingData.date}_${bookingData.machineId}_${bookingData.startTime.replace(':', '-')}`,
-                };
+                const createdBooking = result.booking;
                 hapticSuccess();
                 startTransition(() => {
                     setBookings((currentBookings) => upsertBooking(currentBookings, createdBooking));
@@ -546,7 +543,6 @@ export default function BookingFlow() {
                 setSelectedMachine(null);
                 setPendingBooking(null);
                 requestLiveSync('interaction');
-                void refreshDateAvailability(createdBooking.date);
             } else {
                 const isAvailabilityConflict = isBookingAvailabilityConflict(result.errorCode, result.error);
 
@@ -845,6 +841,7 @@ export default function BookingFlow() {
             {/* Header */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
                 <button
+                    aria-label="Back"
                     onClick={() => navigate(-1)}
                     onMouseEnter={preloadDashboardRoute}
                     onTouchStart={preloadDashboardRoute}

@@ -58,22 +58,7 @@ const isResidentApiRequest = (requestUrl) => {
   return requestUrl.pathname.includes('/.netlify/functions/resident-bootstrap')
 }
 
-const staleWhileRevalidate = async (request, cacheName) => {
-  const cache = await caches.open(cacheName)
-  const cached = await cache.match(request)
-  const networkFetch = fetch(request)
-    .then((response) => {
-      if (response.ok || response.type === 'opaque') {
-        void cache.put(request, response.clone())
-      }
-      return response
-    })
-    .catch(() => cached)
-
-  return cached || networkFetch
-}
-
-const networkFirstStatic = async (request, cacheName) => {
+const networkFirst = async (request, cacheName) => {
   const cache = await caches.open(cacheName)
   const cached = await cache.match(request)
   // Vite assets have content hashes. Reuse their exact URL without another
@@ -152,7 +137,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (isResidentApiRequest(requestUrl)) {
-    event.respondWith(staleWhileRevalidate(request, RESIDENT_API_CACHE))
+    // The app already caches bookings. Only fall back to this copy when offline.
+    event.respondWith(networkFirst(request, RESIDENT_API_CACHE))
     return
   }
 
@@ -164,7 +150,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (isStaticAssetRequest(requestUrl, request)) {
-    event.respondWith(networkFirstStatic(request, STATIC_CACHE))
+    event.respondWith(networkFirst(request, STATIC_CACHE))
   }
 })
 
@@ -191,8 +177,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/badge-72.png',
+      icon: '/icons/icon-192.png?v=2',
+      badge: '/icons/badge-72.png?v=2',
       tag,
       renotify: Boolean(tag),
       data: { url },

@@ -349,10 +349,7 @@ export default function WeeklySlots() {
                 return;
             }
 
-            const createdBooking = result.booking ?? {
-                ...bookingData,
-                id: slotId,
-            };
+            const createdBooking = result.booking;
             hapticSuccess();
             startTransition(() => {
                 setBookings((currentBookings) => upsertBooking(currentBookings, createdBooking));

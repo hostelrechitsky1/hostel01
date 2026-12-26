@@ -1,4 +1,5 @@
 import type { Booking, Feedback, Student } from '../types';
+import { recordBookingChange } from './residentBookingCache';
 import { clearResidentCacheByPrefix } from './residentCache';
 import {
     resolveBookingMutationErrorCode,
@@ -7,10 +8,9 @@ import {
     type CancelBookingMutationErrorCode,
 } from '../utils/bookingMutations';
 
-export type BookingMutationResult = {
-    success: boolean;
+export type BookingMutationResult = { success: true; booking: Booking } | {
+    success: false;
     error?: string;
-    booking?: Booking;
     errorCode?: BookingMutationErrorCode;
     httpStatus?: number;
 };
@@ -121,7 +121,12 @@ export const residentMutationsService = {
             );
 
             if (result.success) {
-                clearResidentCacheByPrefix('bookings:');
+                const confirmed = result.booking ?? {
+                    ...booking,
+                    id: `${booking.date}_${booking.machineId}_${booking.startTime.replace(':', '-')}`,
+                };
+                recordBookingChange('create', confirmed);
+                return { ...result, booking: confirmed };
             }
 
             return result;
@@ -147,7 +152,7 @@ export const residentMutationsService = {
         }
     },
 
-    async cancelBooking(booking: Pick<Booking, 'id' | 'createdAt'>, user: Pick<Student, 'id' | 'roomNumber' | 'pin'>): Promise<CancelBookingMutationResult> {
+    async cancelBooking(booking: Booking, user: Pick<Student, 'id' | 'roomNumber' | 'pin'>): Promise<CancelBookingMutationResult> {
         try {
             const result = normalizeCancelBookingMutationResult(
                 await postJson<CancelBookingMutationResult>('/.netlify/functions/resident-cancel-booking', {
@@ -160,7 +165,7 @@ export const residentMutationsService = {
             );
 
             if (result.success) {
-                clearResidentCacheByPrefix('bookings:');
+                recordBookingChange('cancel', booking);
             }
 
             return result;

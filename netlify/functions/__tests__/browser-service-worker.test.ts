@@ -11,10 +11,10 @@ const createWorker = (cached?: Response) => {
         self: { location: { origin: 'https://hostelone.netlify.app' }, addEventListener: (name, callback) => handlers.set(name, callback) },
         caches: { open: async () => cache }, fetch: network, URL, Response, Promise,
     });
-    const fetchAsset = () => {
+    const fetchAsset = (path = '/assets/Dashboard-abcdefgh.js', destination = 'script') => {
         let response: Promise<Response>;
         handlers.get('fetch')({
-            request: { method: 'GET', destination: 'script', url: 'https://hostelone.netlify.app/assets/Dashboard-abcdefgh.js' },
+            request: { method: 'GET', destination, url: `https://hostelone.netlify.app${path}` },
             respondWith: (result: Promise<Response>) => { response = result; },
         });
         return response!;
@@ -41,6 +41,17 @@ describe('browser service worker asset loading', () => {
         worker.network.mockRejectedValue(new Error('network failed'));
         await expect(worker.fetchAsset()).rejects.toThrow('offline');
     });
+});
+
+it('uses the network for resident bookings and only uses the saved response offline', async () => {
+    const saved = Response.json({ weekBookings: [] });
+    const latest = Response.json({ weekBookings: [{ id: 'confirmed' }] });
+    const worker = createWorker(saved);
+    const path = '/.netlify/functions/resident-bootstrap?weeks=2026-W53';
+    worker.network.mockResolvedValueOnce(latest).mockRejectedValueOnce(new Error('offline'));
+
+    expect(await worker.fetchAsset(path, '')).toBe(latest);
+    expect(await worker.fetchAsset(path, '')).toBe(saved);
 });
 
 it('drops the previous release caches when the new worker activates', async () => {
@@ -100,8 +111,8 @@ it('displays push notifications and opens or focuses the target page on click', 
 
     expect(showNotification).toHaveBeenCalledWith('Laundry starts in 15 min', {
         body: 'Machine 2 at 16:30',
-        icon: '/icons/icon-192.png',
-        badge: '/icons/badge-72.png',
+        icon: '/icons/icon-192.png?v=2',
+        badge: '/icons/badge-72.png?v=2',
         tag: 'booking-start-1',
         renotify: true,
         data: { url: '/book?status=1' },
